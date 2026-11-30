@@ -1,6 +1,11 @@
 import * as db from "./db";
 
 import {
+  resolveCertificateCredits,
+  type CertificateSelection,
+} from "./certificateCreditEngine";
+
+import {
   resolveNileRecognizedSubjects,
 } from "./nile/nile-recognized-subject-resolver";
 
@@ -341,6 +346,20 @@ export type SocialWorkerGuidePersonalInput = {
     | "none"
     | "known"
     | "unknown";
+
+  // 기존 학점 입력 방식 호환
+  creditInputMode?: "inclusive" | "additional";
+
+  // 보유 자격증 정보
+  certificateStatus?: "none" | "yes" | "unknown";
+
+  certificates?: CertificateSelection[];
+
+  // 기존 자격증 인정 여부
+  existingCertificateSlotUsed?: boolean;
+
+  // 기존 보유학점과 중복되지 않는지 확인
+  confirmNotPreviouslyCounted?: boolean;
 };
 
 
@@ -535,7 +554,9 @@ function buildSocialWorkerGuideDegreeSubjects(params: {
     }
 
    const remainingCredits =
-  totalCredits - countedCredits[group.key];
+  input.creditInputMode === "additional"
+    ? totalCredits
+    : totalCredits - countedCredits[group.key];
 
 if (remainingCredits < 0) {
   throw new Error(
@@ -610,6 +631,58 @@ const previousDegreeAnalysis =
       params.degreeClassificationBySubjectKey,
   });
 
+// 보유 자격증 인정학점 계산
+const personalInput = params.personalInput;
+
+const canUseCertificates =
+  params.educationGroup === "high_school" &&
+  personalInput?.educationGroup === "high_school" &&
+  personalInput?.certificateStatus === "yes";
+
+const certificateAnalysis =
+  resolveCertificateCredits(
+    canUseCertificates
+      ? personalInput?.certificates ?? []
+      : [],
+    {
+      existingCertificateSlotUsed:
+        personalInput?.existingCertificateSlotUsed,
+
+      confirmNotPreviouslyCounted:
+        personalInput?.confirmNotPreviouslyCounted === true &&
+        personalInput?.creditStatus !== "unknown",
+    }
+  );
+
+// 자격증 학점은 기존 일반학점에 추가
+if (
+  canUseCertificates &&
+  certificateAnalysis.general > 0
+) {
+  previousDegreeAnalysis.subjects.push({
+    subjectName: "사전설계보유자격증_일반학점",
+    category: "일반",
+    requirementType: "일반",
+    credits: certificateAnalysis.general,
+    source: "transfer",
+  });
+}
+
+// 자격증 증빙서류 확인 필요
+if (
+  params.educationGroup === "high_school" &&
+  (
+    certificateAnalysis.requiresReview ||
+    personalInput?.certificateStatus === "unknown" ||
+    (
+      canUseCertificates &&
+      !personalInput?.certificates?.length
+    )
+  )
+) {
+  previousDegreeAnalysis.requiresReview = true;
+}
+
 // 기존 공통 학위학점 분석 엔진
 const degreeCreditAnalysis =
   analyzeDegreeCredits({
@@ -647,6 +720,7 @@ const degreeCreditAnalysis =
   requirements,
   previousStudyAnalysis,
   previousDegreeAnalysis,
+  certificateAnalysis,
 
   requiresReview:
     previousStudyAnalysis.requiresReview ||
@@ -1163,7 +1237,10 @@ const subjectAnalysis =
         .unmatchedSubjects,
 
     degreeCreditAnalysis:
-      subjectAnalysis.degreeCreditAnalysis,
+  subjectAnalysis.degreeCreditAnalysis,
+
+certificateAnalysis:
+  subjectAnalysis.certificateAnalysis,
 
     qualificationRequirements:
       subjectAnalysis.requirements.qualification,

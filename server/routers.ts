@@ -16,6 +16,10 @@ import {
   getSocialWorkerGuideSubjectOptions,
   type SocialWorkerGuidePersonalInput,
 } from "./social-worker-guide-calculator";
+
+import {
+  searchCertificates,
+} from "./certificateCreditEngine";
 import {
   getOrganizationById,
   getOrganizationLimitStatus,
@@ -4053,6 +4057,20 @@ socialWelfareNews: router({
   // ─── 사회복지사 2급 공개 취득가이드 ───────────────────
   socialWorkerGuide: router({
 
+    // 학점인정 가능 자격증 검색
+    searchCertificates: publicProcedure
+      .input(
+        z.object({
+          query: z.string()
+            .trim()
+            .min(1)
+            .max(100),
+        })
+      )
+      .query(({ input }) => {
+        return searchCertificates(input.query);
+      }),
+
     // 공개 사회복지사 필수·선택과목 조회
     getSubjectOptions: publicProcedure
       .query(async () => {
@@ -4122,7 +4140,44 @@ calculatePersonal: publicProcedure
       }),
 
       hasOtherSubjects: z.boolean()
-        .default(false),
+  .default(false),
+
+// 기존 보유학점 입력 방식
+creditInputMode: z.enum([
+  "inclusive",
+  "additional",
+]).default("inclusive"),
+
+// 자격증 보유 여부
+certificateStatus: z.enum([
+  "none",
+  "yes",
+  "unknown",
+]).default("none"),
+
+// 보유 자격증 복수 등록
+certificates: z.array(
+  z.object({
+    id: z.string()
+      .trim()
+      .min(1)
+      .max(100),
+
+    acquiredOn: z.string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/),
+
+    alreadyIncluded: z.boolean()
+      .default(false),
+  })
+).max(20).default([]),
+
+// 기존 자격증 학점인정 여부
+existingCertificateSlotUsed:
+  z.boolean().optional(),
+
+// 기존 보유학점과 중복되지 않는지 확인
+confirmNotPreviouslyCounted:
+  z.boolean().default(false),
     })
   )
   .mutation(async ({ input }) => {
@@ -4175,15 +4230,40 @@ calculatePersonal: publicProcedure
             : "none",
 
         existingCredits:
-          requiresDegree &&
-          input.creditStatus === "known"
-            ? input.existingCredits
-            : {
-                major: 0,
-                liberal: 0,
-                general: 0,
-              },
-      };
+  requiresDegree &&
+  input.creditStatus === "known"
+    ? input.existingCredits
+    : {
+        major: 0,
+        liberal: 0,
+        general: 0,
+      },
+
+creditInputMode:
+  requiresDegree
+    ? input.creditInputMode
+    : "inclusive",
+
+certificateStatus:
+  requiresDegree
+    ? input.certificateStatus
+    : "none",
+
+certificates:
+  requiresDegree &&
+  input.certificateStatus === "yes"
+    ? input.certificates
+    : [],
+
+existingCertificateSlotUsed:
+  requiresDegree
+    ? input.existingCertificateSlotUsed
+    : undefined,
+
+confirmNotPreviouslyCounted:
+  requiresDegree &&
+  input.confirmNotPreviouslyCounted,
+};
 
     // 4. 기존 공통 계산 엔진 실행
     const result =
@@ -4307,10 +4387,16 @@ calculatePersonal: publicProcedure
           ) ?? [],
 
       unmatchedSubjects:
-        personalAnalysis
-          ?.unmatchedSubjects ?? [],
+  personalAnalysis
+    ?.unmatchedSubjects ?? [],
 
-      degreeRequirements:
+// 보유 자격증 인정학점 계산 결과
+certificateAnalysis:
+  requiresDegree
+    ? personalAnalysis?.certificateAnalysis ?? null
+    : null,
+
+degreeRequirements:
         personalAnalysis?.degreeRequirements
           ? {
               requiredTotalCredits:
