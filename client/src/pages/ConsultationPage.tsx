@@ -33,10 +33,9 @@ export default function ConsultationPage() {
     return () => { observer.disconnect(); el.classList.remove("cl-motion"); };
   }, []);
   return <div className="cl-page" ref={root}>
-    <header className="cl-header"><a href="/employment-center"><img src={base+"social-welfare-logo.png"} alt="사회복지 통합지원센터" /></a></header>
-    <section ref={hero} className="cl-hero">
-      <img className="cl-hero-img" src={base+"consultation-hero.png"} alt="노트북으로 학습일정을 확인하는 여성" fetchPriority="high" />
-      <div className="cl-hero-copy"><span className="cl-kicker">사회복지사 2급 안전설계 시스템</span><h1>사회복지사 2급,<br/>이제는 <em>안전하게</em><br/>준비하세요.</h1><p>수업부터 자격증 신청까지<br/>내 취득과정을 직접 확인하세요.</p></div>
+    <section ref={hero} className="cl-hero cl-hero-integrated">
+      <h1 className="cl-sr-only">사회복지사 2급, 이제는 안전하게 준비하세요.</h1>
+      <img className="cl-hero-img" src={base+"consultation-hero.png"} width={1199} height={1312} alt="사회복지 통합지원센터. 사회복지사 2급 안전설계 시스템. 수업부터 실습, 행정절차, 자격증 신청까지 내 취득과정을 직접 확인할 수 있도록." fetchPriority="high" />
       <div className="cl-hero-action"><button className="cl-button" onClick={jump}>나에게 맞는 취득과정 상담받기 <span>→</span></button><small>개인별 학력과 이수내역에 맞춘 무료 상담</small></div>
     </section>
     <section className="cl-section cl-risk">
