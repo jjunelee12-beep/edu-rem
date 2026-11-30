@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+
+Disallow: /api/
+Disallow: /portal/
+Disallow: /admin/
+Disallow: /dashboard/
+Disallow: /login
+Disallow: /staff/
+
+Sitemap: https://welfareon.kr/sitemap.xml

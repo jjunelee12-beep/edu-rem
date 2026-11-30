@@ -7,6 +7,46 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1" />
     <title>교육원 CRM 관리 시스템</title>    
+<!-- Google Analytics - WelfareOn -->
+<script>
+  if (window.location.hostname === "welfareon.kr") {
+    const pathname = window.location.pathname;
+
+    const publicPaths = [
+      "/",
+      "/employment-center",
+      "/social-worker-guide",
+      "/career-test"
+    ];
+
+    if (publicPaths.includes(pathname)) {
+      const gaScript = document.createElement("script");
+      gaScript.async = true;
+      gaScript.src =
+        "https://www.googletagmanager.com/gtag/js?id=G-7J0RFBNZBG";
+      document.head.appendChild(gaScript);
+
+      window.dataLayer = window.dataLayer || [];
+
+      function gtag() {
+        window.dataLayer.push(arguments);
+      }
+
+      window.gtag = gtag;
+
+      gtag("js", new Date());
+
+      gtag("config", "G-7J0RFBNZBG", {
+        send_page_view: true,
+        allow_google_signals: false,
+        allow_ad_personalization_signals: false,
+        page_location:
+          window.location.origin + window.location.pathname
+      });
+    }
+  }
+</script>
+<!-- End Google Analytics -->
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

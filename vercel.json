@@ -1,4 +1,17 @@
 {
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        }
+      ],
+      "destination": "/employment-center",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/employment-center",
@@ -137,8 +150,8 @@
       "source": "/api/:path*",
       "destination": "https://edu-crm-api-production.up.railway.app/api/:path*"
     },
-    {
-  "source": "/((?!api/|go/|alpha/|assets/|images/|favicon.ico|robots.txt|manifest.webmanifest).*)",
+   {
+  "source": "/((?!api/|go/|alpha/|assets/|images/|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest).*)",
   "destination": "/index.html"
 }
   ]
