@@ -636,6 +636,56 @@ const openStudyConsultation = () => {
   setConsultationOpen(true);
 };
 
+const renderRequirementProgress = (
+  label: string,
+  current: number | null,
+  required: number | null,
+  unit: string,
+  remaining?: number | null,
+) => {
+  const known =
+    current != null &&
+    required != null &&
+    required > 0;
+
+  const percent = known
+    ? Math.min(100, Math.max(0, current / required * 100))
+    : 0;
+
+  const missing =
+    remaining ??
+    (known ? Math.max(0, required - current) : null);
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-1 text-sm">
+        <span className="font-bold text-slate-700">
+          {label}
+        </span>
+
+        <span className="font-black text-blue-700">
+          {current ?? "확인 필요"} / {required ?? "확인 필요"}{unit}
+        </span>
+      </div>
+
+      <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+        <div
+          className="h-full rounded-full bg-blue-600 transition-all"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+
+      <p className="text-xs text-slate-500">
+        {missing == null
+          ? "추가 확인 필요"
+          : missing === 0
+            ? "해당 수량 기준 충족"
+            : `추가 필요: ${missing}${unit}`}
+      </p>
+    </div>
+  );
+};
+
   const renderDocumentGuide = () => (
     <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
       <p className="text-sm font-black text-amber-900">
@@ -1355,6 +1405,154 @@ const openStudyConsultation = () => {
                 )}
               </div>
 
+{/* 개인별 취득요건 분석 */}
+<div className="space-y-4 rounded-2xl border border-blue-100 bg-white p-4 sm:p-5">
+
+  <div className="flex items-center gap-2 text-slate-900">
+    <ShieldCheck
+      size={20}
+      className="text-blue-600"
+    />
+
+    <h3 className="text-base font-black">
+      나의 취득요건 분석
+    </h3>
+  </div>
+
+  {/* 고졸 및 대학 중퇴자 학위요건 */}
+  {isHighSchool && (
+    <div className="space-y-4 rounded-xl border border-slate-100 p-3">
+
+      <h4 className="text-sm font-black text-slate-900">
+        전문학사 학위요건
+      </h4>
+
+      {result.degreeRequirements ? (
+        <>
+          {renderRequirementProgress(
+            "전공학점",
+            result.degreeRequirements.currentMajorCredits,
+            result.degreeRequirements.requiredMajorCredits,
+            "학점",
+            result.degreeRequirements.remainingMajorCredits
+          )}
+
+          {renderRequirementProgress(
+            "교양학점",
+            result.degreeRequirements.currentLiberalCredits,
+            result.degreeRequirements.requiredLiberalCredits,
+            "학점",
+            result.degreeRequirements.remainingLiberalCredits
+          )}
+
+          {renderRequirementProgress(
+            "총학점",
+            result.degreeRequirements.currentTotalCredits,
+            result.degreeRequirements.requiredTotalCredits,
+            "학점",
+            result.degreeRequirements.remainingTotalCredits
+          )}
+
+          <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
+            <span className="font-bold text-slate-700">
+              일반학점
+            </span>
+
+            <strong className="text-slate-900">
+              {result.degreeRequirements.currentGeneralCredits ?? "확인 필요"}학점
+            </strong>
+          </div>
+
+          {(result.certificateAnalysis?.general ?? 0) > 0 && (
+            <p className="text-xs text-slate-500">
+              자격증 추가 인정 예상학점{" "}
+              {result.certificateAnalysis?.general}학점 포함
+            </p>
+          )}
+
+          <p className="text-xs leading-5 text-slate-500">
+            총학점 외에도 전공필수 및 평가인정학습과정 등
+            세부 학위요건을 충족해야 합니다.
+          </p>
+        </>
+      ) : (
+        <p className="text-xs text-slate-500">
+          학위요건 분석을 위해 추가 확인이 필요합니다.
+        </p>
+      )}
+    </div>
+  )}
+
+  {/* 사회복지사 2급 취득요건 */}
+  <div className="space-y-4 rounded-xl border border-slate-100 p-3">
+
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h4 className="text-sm font-black text-slate-900">
+        사회복지사 2급 취득요건
+      </h4>
+
+      <span className="text-xs font-bold text-slate-500">
+        {result.lawVersion === "old"
+          ? "구법"
+          : result.lawVersion === "current"
+            ? "신법"
+            : "법규 확인 필요"}
+
+        {!result.lawConfirmed && result.lawVersion
+          ? " (잠정)"
+          : ""}
+      </span>
+    </div>
+
+    {result.qualificationProgress ? (
+      <>
+        {renderRequirementProgress(
+          "필수과목",
+          result.qualificationProgress.completedRequiredSubjects,
+          result.qualificationProgress.requiredRequiredSubjects,
+          "과목"
+        )}
+
+        {renderRequirementProgress(
+          "선택과목",
+          result.qualificationProgress.completedElectiveSubjects,
+          result.qualificationProgress.requiredElectiveSubjects,
+          "과목"
+        )}
+
+        {renderRequirementProgress(
+          "전체 자격과목",
+          result.qualificationProgress.completedTotalSubjects,
+          result.qualificationProgress.requiredTotalSubjects,
+          "과목",
+          result.qualificationProgress.remainingTotalSubjects
+        )}
+
+        <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
+          <span className="font-bold text-slate-700">
+            현장실습 기준
+          </span>
+
+          <strong>
+            {result.qualificationProgress.practiceHours == null
+              ? "확인 필요"
+              : `${result.qualificationProgress.practiceHours}시간`}
+          </strong>
+        </div>
+      </>
+    ) : (
+      <p className="text-xs text-slate-500">
+        자격과목 인정 여부를 추가 확인해야 합니다.
+      </p>
+    )}
+  </div>
+
+  <p className="text-xs leading-5 text-slate-500">
+    입력하신 정보를 기준으로 분석한 예상 결과입니다.
+    실제 학점 및 과목 인정 여부는 증빙서류 확인 후 확정됩니다.
+  </p>
+</div>
+
 
 {isHighSchool &&
   result.certificateAnalysis &&
@@ -1438,8 +1636,8 @@ const openStudyConsultation = () => {
         </span>
 
         <span className="text-xl font-black text-blue-700">
-          {totalExistingCredits +
-            result.certificateAnalysis.general}학점
+          {result.degreeRequirements?.currentTotalCredits
+  ?? "확인 필요"}학점
         </span>
       </div>
 

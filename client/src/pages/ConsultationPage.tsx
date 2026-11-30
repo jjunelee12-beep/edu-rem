@@ -41,7 +41,7 @@ export default function ConsultationPage() {
     <section className="cl-section cl-risk">
       <div className="cl-heading" data-reveal><span className="cl-kicker">01 / 시작 전 확인해야 할 사실</span><h2>열심히 공부했는데<br/><em>자격증을 신청할 수 없다면?</em></h2><p>수업을 성실히 듣더라도 처음 학습설계가 잘못되거나 필요한 절차를 놓치면 취득 일정에 문제가 생길 수 있습니다.</p></div>
       <div className="cl-cases">{[["담당자 연락 두절","학습과정 관리 중단"],["담당자의 과목 안내 실수","자격증 취득 한 학기 지연"],["기존 이수과목 중복 수강","자격요건 미충족"]].map(([a,b],i)=><article className="cl-case" data-reveal={i%2?"right":"left"} key={a}><span className="cl-case-icon">!</span><div><small>{a}</small><strong>{b}</strong></div></article>)}</div>
-      <details className="cl-source"><summary>피해사례 참고 이미지 보기</summary><img src={base+"service-damage-cases.png"} alt="학습관리 피해사례 참고 자료" loading="lazy"/><small>제공된 참고 자료의 사례 유형을 요약했습니다. 원문 및 개별 사실관계는 별도 확인이 필요합니다.</small></details>
+      <details className="cl-source"><summary>피해사례 참고 이미지 보기</summary><img src={base+"service-damage-cases.png"} alt="학습관리 피해사례 참고 자료" loading="lazy"/></details>
       <div className="cl-bridge" data-reveal>그렇다면 이런 문제는<br/><strong>왜 발생하는 걸까요?</strong><span>↓</span></div>
     </section>
     <section className="cl-section cl-pale">

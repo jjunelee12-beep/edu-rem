@@ -4374,6 +4374,46 @@ confirmNotPreviouslyCounted:
           ?.qualificationRequirements
           .remainingSubjects ?? null,
 
+qualificationProgress:
+  personalAnalysis?.qualificationRequirements.canAnalyze
+    ? {
+        requiredTotalSubjects:
+          personalAnalysis.qualificationRequirements
+            .requiredSubjects,
+
+        completedTotalSubjects:
+          personalAnalysis.qualificationRequirements
+            .completedSubjects,
+
+        remainingTotalSubjects:
+          personalAnalysis.qualificationRequirements
+            .remainingSubjects,
+
+        requiredRequiredSubjects: 10,
+
+        requiredElectiveSubjects:
+          personalAnalysis.lawVersion === "old"
+            ? 4
+            : 7,
+
+        completedRequiredSubjects:
+          personalAnalysis.recognizedSubjects.filter(
+            subject =>
+              subject.requirementType === "전공필수"
+          ).length,
+
+        completedElectiveSubjects:
+          personalAnalysis.recognizedSubjects.filter(
+            subject =>
+              subject.requirementType === "전공선택"
+          ).length,
+
+        practiceHours:
+          personalAnalysis.qualificationRequirements
+            .practiceHours,
+      }
+    : null,
+
       recognizedSubjects:
         personalAnalysis
           ?.recognizedSubjects.map(
@@ -4397,29 +4437,49 @@ certificateAnalysis:
     : null,
 
 degreeRequirements:
-        personalAnalysis?.degreeRequirements
-          ? {
-              requiredTotalCredits:
-                personalAnalysis.degreeRequirements
-                  .requiredTotalCredits,
+  personalAnalysis?.degreeRequirements
+    ? {
+        requiredTotalCredits:
+          personalAnalysis.degreeRequirements
+            .requiredTotalCredits,
 
-              currentTotalCredits:
-                personalAnalysis.degreeRequirements
-                  .currentTotalCredits,
+        currentTotalCredits:
+          personalAnalysis.degreeRequirements
+            .currentTotalCredits,
 
-              remainingTotalCredits:
-                personalAnalysis.degreeRequirements
-                  .remainingTotalCredits,
+        remainingTotalCredits:
+          personalAnalysis.degreeRequirements
+            .remainingTotalCredits,
 
-              remainingMajorCredits:
-                personalAnalysis.degreeRequirements
-                  .remainingMajorCredits,
+        requiredMajorCredits:
+          personalAnalysis.degreeRequirements
+            .requiredMajorCredits,
 
-              remainingLiberalCredits:
-                personalAnalysis.degreeRequirements
-                  .remainingLiberalCredits,
-            }
-          : null,
+        currentMajorCredits:
+          personalAnalysis.degreeRequirements
+            .currentMajorCredits,
+
+        remainingMajorCredits:
+          personalAnalysis.degreeRequirements
+            .remainingMajorCredits,
+
+        requiredLiberalCredits:
+          personalAnalysis.degreeRequirements
+            .requiredLiberalCredits,
+
+        currentLiberalCredits:
+          personalAnalysis.degreeRequirements
+            .currentLiberalCredits,
+
+        remainingLiberalCredits:
+          personalAnalysis.degreeRequirements
+            .remainingLiberalCredits,
+
+        currentGeneralCredits:
+          personalAnalysis.degreeRequirements
+            .currentGeneralCredits,
+      }
+    : null,
 
       semesters:
         calculation?.semesterPlan
