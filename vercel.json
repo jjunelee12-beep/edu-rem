@@ -15,91 +15,91 @@
   "rewrites": [
     {
       "source": "/employment-center",
-  "has": [
-    {
-      "type": "host",
-      "value": "(www\\.)?welfareon\\.kr"
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        },
+        {
+          "type": "query",
+          "key": "section",
+          "value": "certificate"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
+        }
+      ],
+      "destination": "https://edu-crm-api-production.up.railway.app/og/employment-center?site=welfareon&section=certificate"
     },
     {
-      "type": "query",
-      "key": "section",
-      "value": "certificate"
+      "source": "/career-test",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
+        }
+      ],
+      "destination": "https://edu-crm-api-production.up.railway.app/og/employment-center?site=welfareon&section=careerTest"
     },
     {
-      "type": "header",
-      "key": "user-agent",
-      "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
-    }
-  ],
-  "destination": "https://edu-crm-api-production.up.railway.app/og/employment-center?site=welfareon&section=certificate"
-},
-{
-  "source": "/career-test",
-  "has": [
-    {
-      "type": "host",
-      "value": "(www\\.)?welfareon\\.kr"
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
+        }
+      ],
+      "destination": "https://edu-crm-api-production.up.railway.app/og/employment-center?site=welfareon"
     },
     {
-      "type": "header",
-      "key": "user-agent",
-      "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
-    }
-  ],
-  "destination": "https://edu-crm-api-production.up.railway.app/og/employment-center?site=welfareon&section=careerTest"
-},
-{
-  "source": "/",
-  "has": [
-    {
-      "type": "host",
-      "value": "(www\\.)?welfareon\\.kr"
+      "source": "/employment-center",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
+        }
+      ],
+      "destination": "https://edu-crm-api-production.up.railway.app/og/employment-center?site=welfareon"
     },
     {
-      "type": "header",
-      "key": "user-agent",
-      "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
-    }
-  ],
-  "destination": "https://edu-crm-api-production.up.railway.app/og/employment-center?site=welfareon"
-},
-{
-  "source": "/employment-center",
-  "has": [
-    {
-      "type": "host",
-      "value": "(www\\.)?welfareon\\.kr"
+      "source": "/employment-center",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
+        }
+      ],
+      "destination": "https://edu-crm-api-production.up.railway.app/og/employment-center"
     },
-    {
-      "type": "header",
-      "key": "user-agent",
-      "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
-    }
-  ],
-  "destination": "https://edu-crm-api-production.up.railway.app/og/employment-center?site=welfareon"
-},
-{
-  "source": "/employment-center",
-  "has": [
-    {
-      "type": "header",
-      "key": "user-agent",
-      "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
-    }
-  ],
-  "destination": "https://edu-crm-api-production.up.railway.app/og/employment-center"
-},
     {
       "source": "/social-worker-guide",
-  "has": [
-    {
-      "type": "header",
-      "key": "user-agent",
-      "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
-    }
-  ],
-  "destination": "https://edu-crm-api-production.up.railway.app/og/social-worker-guide"
-},
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
+        }
+      ],
+      "destination": "https://edu-crm-api-production.up.railway.app/og/social-worker-guide"
+    },
     {
       "source": "/staff/:token",
       "has": [
@@ -111,48 +111,161 @@
       ],
       "destination": "https://edu-crm-api-production.up.railway.app/og/staff/:token"
     },
-
-{
-  "source": "/portal/:slug/practice-apply",
-  "has": [
     {
-      "type": "header",
-      "key": "user-agent",
-      "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
-    }
-  ],
-  "destination": "https://edu-crm-api-production.up.railway.app/og/practice-apply/:slug"
-},
-
+      "source": "/portal/:slug/practice-apply",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
+        }
+      ],
+      "destination": "https://edu-crm-api-production.up.railway.app/og/practice-apply/:slug"
+    },
     {
-  "source": "/portal/:slug",
-  "has": [
+      "source": "/portal/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
+        }
+      ],
+      "destination": "https://edu-crm-api-production.up.railway.app/portal/:slug"
+    },
     {
-      "type": "header",
-      "key": "user-agent",
-      "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
-    }
-  ],
-  "destination": "https://edu-crm-api-production.up.railway.app/portal/:slug"
-},
-{
-  "source": "/:slug/portal-management/community",
-  "has": [
+      "source": "/:slug/portal-management/community",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
+        }
+      ],
+      "destination": "https://edu-crm-api-production.up.railway.app/:slug/portal-management/community"
+    },
     {
-      "type": "header",
-      "key": "user-agent",
-      "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
-    }
-  ],
-  "destination": "https://edu-crm-api-production.up.railway.app/:slug/portal-management/community"
-},
+      "source": "/employment-center",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        },
+        {
+          "type": "query",
+          "key": "section",
+          "value": "certificate"
+        }
+      ],
+      "destination": "/seo-certificate.html"
+    },
+    {
+      "source": "/employment-center",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        }
+      ],
+      "destination": "/seo-employment-center.html"
+    },
+    {
+      "source": "/career-test",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        }
+      ],
+      "destination": "/seo-career-test.html"
+    },
+    {
+      "source": "/social-worker-guide",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        }
+      ],
+      "destination": "/seo-social-worker-guide.html"
+    },
+    {
+      "source": "/intro",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        }
+      ],
+      "destination": "/seo-intro.html"
+    },
+    {
+      "source": "/salary-calculator",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        }
+      ],
+      "destination": "/seo-salary-calculator.html"
+    },
+    {
+      "source": "/volunteer",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        }
+      ],
+      "destination": "/seo-volunteer.html"
+    },
+    {
+      "source": "/social-worker-benefits",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        }
+      ],
+      "destination": "/seo-social-worker-benefits.html"
+    },
+    {
+      "source": "/social-welfare-news",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        }
+      ],
+      "destination": "/seo-social-welfare-news.html"
+    },
+    {
+      "source": "/practice-support",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        }
+      ],
+      "destination": "/seo-practice-support.html"
+    },
+    {
+      "source": "/consultation",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        }
+      ],
+      "destination": "/seo-consultation.html"
+    },
     {
       "source": "/api/:path*",
       "destination": "https://edu-crm-api-production.up.railway.app/api/:path*"
     },
-   {
-  "source": "/((?!api/|go/|alpha/|assets/|images/|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest).*)",
-  "destination": "/index.html"
-}
+    {
+      "source": "/((?!api/|go/|alpha/|assets/|images/|seo-|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest).*)",
+      "destination": "/index.html"
+    }
   ]
 }

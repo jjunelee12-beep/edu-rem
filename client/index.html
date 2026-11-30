@@ -1,23 +1,162 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
 
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1" />
-    <title>교육원 CRM 관리 시스템</title>    
+<title>교육원 CRM 관리 시스템</title>
+
+<!-- WelfareOn SEO -->
+<script>
+  (function () {
+    const host = window.location.hostname;
+
+    if (
+      host !== "welfareon.kr" &&
+      host !== "www.welfareon.kr"
+    ) return;
+
+    const origin = "https://welfareon.kr";
+    const path = window.location.pathname.replace(/\/+$/, "") || "/";
+    const section = new URLSearchParams(
+      window.location.search
+    ).get("section");
+
+    const pages = {
+      "/consultation": {
+        title: "사회복지사 2급 무료 상담신청 | 사회복지 통합지원센터",
+        description: "사회복지사 2급 취득과정, 학습설계, 실습 및 행정절차를 확인하고 개인별 무료 상담을 신청하세요."
+      },
+      "/employment-center": {
+        title: "사회복지 통합지원센터 | 사회복지사 2급 취득·실습·취업 정보",
+        description: "사회복지사 2급 취득과정, 자격증 신청 예상일, 실습기관, 일자리, 급여·호봉 및 진로 정보를 한곳에서 확인하세요."
+      },
+      "/employment-center?section=certificate": {
+        title: "사회복지사 2급 취득기간 및 자격증 신청 예상일 무료 조회",
+        description: "최종학력과 기존 이수과목을 바탕으로 사회복지사 2급 취득기간과 자격증 신청 예상일을 상담 없이 무료로 확인하세요."
+      },
+      "/career-test": {
+        title: "사회복지사 적성검사 | 무료 진로·성향 테스트",
+        description: "나의 성향에 맞는 사회복지 분야와 추천 직업을 무료 진로 성향 테스트로 확인하세요."
+      },
+      "/social-worker-guide": {
+        title: "사회복지사 2급 취득방법 | 자격요건·실습·행정절차",
+        description: "사회복지사 2급 자격요건부터 이론수업, 현장실습, 학점은행제 행정절차 및 자격증 발급방법까지 확인하세요."
+      },
+      "/intro": {
+        title: "사회복지사란? | 하는 일·취업분야·전망",
+        description: "사회복지사가 하는 일과 자격요건, 취업분야 및 직업 전망을 확인하세요."
+      },
+      "/salary-calculator": {
+        title: "사회복지사 월급·급여·호봉 정보 | 사회복지 통합지원센터",
+        description: "사회복지시설 종사자의 급여표와 호봉에 따른 예상 월급을 확인하세요."
+      },
+      "/volunteer": {
+        title: "봉사활동 찾기 | 지역별 자원봉사 모집정보",
+        description: "지역별 봉사활동 모집정보와 활동기간, 봉사기관을 확인하세요."
+      },
+      "/social-worker-benefits": {
+        title: "사회복지사 2급 자격증 활용방법 | 취업·창업·추가 자격증",
+        description: "사회복지사 자격증을 활용한 취업과 창업, 추가 자격증 및 교육과정 정보를 확인하세요."
+      },
+      "/social-welfare-news": {
+        title: "사회복지 뉴스 및 정책 소식 | 사회복지 통합지원센터",
+        description: "사회복지 관련 최신 뉴스와 복지정책 및 제도 변경 소식을 확인하세요."
+      },
+      "/practice-support": {
+        title: "사회복지현장실습 배정지원센터 | 사회복지사 2급 실습",
+        description: "사회복지현장실습 교육원 및 실습기관 배정 지원 서비스를 확인하세요."
+      }
+    };
+
+    function setMeta(name, content) {
+      let tag = document.querySelector(
+        'meta[name="' + name + '"]'
+      );
+
+      if (!tag) {
+        tag = document.createElement("meta");
+        tag.name = name;
+        document.head.appendChild(tag);
+      }
+
+      tag.content = content;
+    }
+
+    function applySEO() {
+      const currentPath =
+        window.location.pathname.replace(/\/+$/, "") || "/";
+
+      const currentSection = new URLSearchParams(
+        window.location.search
+      ).get("section");
+
+      let key =
+        currentPath === "/" ? "/employment-center" : currentPath;
+
+      if (
+        key === "/employment-center" &&
+        currentSection === "certificate"
+      ) {
+        key += "?section=certificate";
+      }
+
+      const page = pages[key];
+
+      let canonical = document.querySelector(
+        'link[rel="canonical"]'
+      );
+
+      if (
+        !page ||
+        currentSection === "consultation"
+      ) {
+        setMeta("robots", "noindex, follow");
+        document.querySelector('meta[name="description"]')?.remove();
+        canonical?.remove();
+        return;
+      }
+
+      document.title = page.title;
+
+      setMeta("description", page.description);
+      setMeta("robots", "index, follow");
+
+      if (!canonical) {
+        canonical = document.createElement("link");
+        canonical.rel = "canonical";
+        document.head.appendChild(canonical);
+      }
+
+      canonical.href = origin + key;
+    }
+
+    window.applyWelfareSEO = applySEO;
+    applySEO();
+  })();
+</script>
+<!-- End WelfareOn SEO -->
+
 <!-- Google Analytics - WelfareOn -->
 <script>
-  if (window.location.hostname === "welfareon.kr") {
-    const pathname = window.location.pathname;
+  if (["welfareon.kr", "www.welfareon.kr"].includes(window.location.hostname)) {
+    const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
 
     const publicPaths = [
-      "/",
-      "/employment-center",
-      "/social-worker-guide",
-      "/career-test"
-    ];
+  "/",
+  "/employment-center",
+  "/social-worker-guide",
+  "/career-test",
+  "/intro",
+  "/salary-calculator",
+  "/volunteer",
+  "/social-worker-benefits",
+  "/social-welfare-news",
+  "/practice-support",
+  "/consultation"
+];
 
     if (publicPaths.includes(pathname)) {
       const gaScript = document.createElement("script");
@@ -41,7 +180,7 @@
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
         page_location:
-          window.location.origin + window.location.pathname
+          window.location.origin + pathname
       });
     }
   }

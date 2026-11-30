@@ -1,3 +1,4 @@
+import ConsultationPage from "@/pages/ConsultationPage";
 import type React from "react";
 import { useEffect, lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
@@ -261,6 +262,7 @@ function PublicRouter() {
   path="/portal/:slug"
   component={StudentPortalPage}
 />
+<Route path="/consultation" component={ConsultationPage} />
 <Route
   path="/employment-center"
   component={EmploymentCenterPage}
@@ -639,7 +641,20 @@ function AppContent() {
     window.location.hostname === "welfareon.kr" ||
     window.location.hostname === "www.welfareon.kr";
 
-  useEffect(() => {
+useEffect(() => {
+    if (isWelfareDomain) {
+      const applySEO = (
+        window as Window & {
+          applyWelfareSEO?: () => void;
+        }
+      ).applyWelfareSEO;
+
+      if (applySEO) {
+        applySEO();
+        return;
+      }
+    }
+
     const path = location.replace(/\/+$/, "") || "/";
 
     const matchesPath = (base: string) =>
@@ -665,6 +680,8 @@ function AppContent() {
 ) {
   document.title =
     "봉사활동 찾기 | 사회복지통합지원센터";
+} else if (matchesPath("/consultation")) {
+  document.title = "사회복지사 2급 상담신청 | 사회복지통합지원센터";
 } else if (
   isWelfareDomain ||
   matchesPath("/employment-center") ||
@@ -697,6 +714,7 @@ location === "/career-test" ||
 location === "/social-worker-benefits" ||
 location === "/social-welfare-news" ||
 location.startsWith("/social-welfare-news/") ||
+location === "/consultation" ||
 location === "/employment-center" ||
 location === "/practice-support" ||
 location === "/practice-support/apply" ||
