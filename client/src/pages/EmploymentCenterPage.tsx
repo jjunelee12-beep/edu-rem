@@ -342,6 +342,39 @@ const [preStudyPlan, setPreStudyPlan] =
       }
     );
 
+const selectedSubjectCredits = completedSubjects.reduce(
+  (sum, subject) => {
+    const matched = [
+      ...(subjectQuery.data?.requiredSubjects ?? []),
+      ...(subjectQuery.data?.electiveSubjects ?? []),
+    ].find(s => s.subjectName === subject.subjectName);
+
+    return sum + (matched?.credits ?? 0);
+  },
+  0
+);
+
+const additionalCreditTotal =
+  creditStatus === "known"
+    ? existingCredits.major +
+      existingCredits.liberal +
+      existingCredits.general
+    : 0;
+
+const totalExistingCredits =
+  selectedSubjectCredits + additionalCreditTotal;
+
+useEffect(() => {
+  setConfirmNotPreviouslyCounted(false);
+  setSlotUsed(undefined);
+}, [
+  creditStatus,
+  existingCredits.major,
+  existingCredits.liberal,
+  existingCredits.general,
+  completedSubjects,
+]);
+
   const calculation =
     trpc.socialWorkerGuide.calculatePersonal.useMutation();
 
@@ -384,7 +417,9 @@ const [preStudyPlan, setPreStudyPlan] =
   const titles = [
     "최종학력을 선택해 주세요",
     "사회복지사 2급 관련 과목을 수강하신 적이 있으실까요?",
-    "이수하신 과목을 선택해 주세요",
+    isHighSchool
+  ? "기존 이수과목 및 보유학점을 확인해 주세요"
+  : "이수하신 과목을 선택해 주세요",
     "학점인정 가능한 자격증을 보유하고 계신가요?",
     "보유 자격증을 등록해 주세요",
     "언제부터 시작하실 예정인가요?",
@@ -947,7 +982,6 @@ const openStudyConsultation = () => {
           </button>
 
           </>}
-          {isHighSchool && <div className="rounded-xl bg-blue-50 p-3 text-sm font-bold text-blue-800">선택 과목 예상학점: {completedSubjects.reduce((sum,c) => sum + ([...(subjectQuery.data?.requiredSubjects ?? []), ...(subjectQuery.data?.electiveSubjects ?? [])].find(s => s.subjectName === c.subjectName)?.credits ?? 0),0)}학점 (최종 학습구분은 서버에서 판정)</div>}
       {/* 고졸 및 중퇴자 보유학점 */}
       {isHighSchool && (
         <div className="space-y-3">
@@ -960,7 +994,11 @@ const openStudyConsultation = () => {
 
           <button
             type="button"
-            className={optionClass}
+            className={`${optionClass} ${
+  creditStatus === "known"
+    ? "border-blue-500 bg-blue-50"
+    : ""
+}`}
             onClick={() => {
               setCreditStatus("known");
             }}
@@ -971,7 +1009,11 @@ const openStudyConsultation = () => {
 
           <button
             type="button"
-            className={optionClass}
+            className={`${optionClass} ${
+  creditStatus === "none"
+    ? "border-blue-500 bg-blue-50"
+    : ""
+}`}
             onClick={() => {
               setCreditStatus("none");
               setExistingCredits({major:0,liberal:0,general:0});
@@ -983,7 +1025,11 @@ const openStudyConsultation = () => {
 
           <button
             type="button"
-            className={optionClass}
+           className={`${optionClass} ${
+  creditStatus === "unknown"
+    ? "border-blue-500 bg-blue-50"
+    : ""
+}`}
             onClick={() => {
               setCreditStatus("unknown");
               setExistingCredits({major:0,liberal:0,general:0});
@@ -1037,14 +1083,6 @@ const openStudyConsultation = () => {
                 </Field>
               ))}
 
-              <div className="rounded-xl bg-blue-50 p-3 text-sm font-bold text-blue-800">
-                추가 보유학점: {
-                  existingCredits.major +
-                  existingCredits.liberal +
-                  existingCredits.general
-                }학점
-              </div>
-
               <p className="text-xs leading-5 text-amber-700">
                 이전 대학의 전공학점이 사회복지 전공으로
                 모두 인정되는 것은 아닙니다.
@@ -1055,6 +1093,65 @@ const openStudyConsultation = () => {
           )}
         </div>
       )}
+
+{isHighSchool && (
+  <div className="space-y-3 rounded-2xl border border-blue-100 bg-white p-4">
+    <h3 className="text-sm font-black text-slate-900">
+      현재 보유 예상학점
+    </h3>
+
+    <div className="grid grid-cols-3 gap-2">
+      {([
+        ["major", "추가 전공"],
+        ["liberal", "추가 교양"],
+        ["general", "추가 일반"],
+      ] as const).map(([key, label]) => (
+        <div
+          key={key}
+          className="rounded-xl bg-slate-50 p-3 text-center"
+        >
+          <p className="text-xs text-slate-500">
+            {label}
+          </p>
+          <p className="mt-1 text-lg font-black text-slate-900">
+            {creditStatus === "known"
+              ? existingCredits[key]
+              : 0}학점
+          </p>
+        </div>
+      ))}
+    </div>
+
+    <div className="flex justify-between text-sm">
+      <span className="text-slate-600">
+        선택한 사회복지 과목
+      </span>
+      <strong>{selectedSubjectCredits}학점</strong>
+    </div>
+
+    <div className="flex items-center justify-between border-t border-slate-100 pt-3">
+      <span className="text-sm font-bold">
+        총 보유 예상학점
+      </span>
+      <strong className="text-xl text-blue-700">
+        {totalExistingCredits}학점
+      </strong>
+    </div>
+
+    <p className="text-xs leading-5 text-slate-500">
+      선택 과목의 최종 학습구분은 서버에서
+      판정하며, 자격증 학점은 다음 단계에서
+      추가 반영됩니다.
+    </p>
+
+    {creditStatus === "unknown" && (
+      <p className="text-xs text-amber-700">
+        확인되지 않은 보유학점은 합계에서
+        제외되었습니다.
+      </p>
+    )}
+  </div>
+)}
 
           <button
             type="button"
@@ -1068,7 +1165,7 @@ const openStudyConsultation = () => {
       )}
 
       {step === 3 && isHighSchool && <div className="space-y-3">
-        <p className="rounded-xl bg-white p-4 text-xs leading-6 text-slate-600">사회복지 전문학사 과정에서는 전공과 연계되지 않은 자격증을 최대 1개까지 인정받을 수 있습니다. 검증된 자격증 중 가장 높은 인정학점을 자동 반영합니다.</p>
+        <p className="rounded-xl bg-white p-4 text-xs leading-6 text-slate-600">사회복지 전문학사 과정에서는 전공과 연계되지 않은 자격증을 최대 1개까지 인정받을 수 있습니다. 등록한 비전공 자격증 중 인정 조건을 충족하는 가장 높은 예상학점을 자동 반영합니다.</p>
         {([ ["yes","네, 보유하고 있어요"], ["none","아니요, 없어요"], ["unknown","잘 모르겠어요"] ] as const).map(([value,label]) => <button key={value} type="button" className={optionClass} onClick={() => {setCertificateStatus(value); if(value !== "yes") {setCertificates([]);setSlotUsed(undefined);setConfirmNotPreviouslyCounted(false);} setStep(value === "yes" ? 4 : 5);}}>{label}<ChevronRight size={18}/></button>)}
       </div>}
       {step === 4 && isHighSchool && <div className="space-y-3">
@@ -1076,11 +1173,16 @@ const openStudyConsultation = () => {
         {certificateQuery.isFetching && <p className="text-xs text-slate-500">검색 중...</p>}
         {certificateQuery.isError && <p className="text-xs text-red-600">검색 실패. 다시 검색해 주세요.</p>}
         {certificateSearch.trim() && !certificateQuery.isFetching && certificateQuery.data?.length === 0 && <p className="text-xs text-slate-600">검색 결과가 없습니다. 자격증 명칭을 확인하거나 잘 모르겠어요를 선택해 주세요.</p>}
-        {certificateSearch.trim() && certificateQuery.data?.map(c => <button key={c.id} type="button" className={optionClass} disabled={certificates.length >= 20 || certificates.some(v => v.id === c.id)} onClick={() => {setCertificates(prev => [...prev,{id:c.id,name:c.name,acquiredOn:"",alreadyIncluded:false}]);setConfirmNotPreviouslyCounted(false);setCertificateSearch("");}}><span>{c.name}<span className="block text-xs font-normal text-slate-500">고시 기준 {c.credits ?? "확인 필요"}학점 · {c.hasStandardRule ? "취득일 확인" : "개별 검토 필요"}</span></span><span>추가</span></button>)}
+        {certificateSearch.trim() && certificateQuery.data?.map(c => <button key={c.id} type="button" className={optionClass} disabled={certificates.length >= 20 || certificates.some(v => v.id === c.id)} onClick={() => {setCertificates(prev => [...prev,{id:c.id,name:c.name,acquiredOn:"",alreadyIncluded:false}]);setConfirmNotPreviouslyCounted(false);setCertificateSearch("");}}><span>{c.name}<span className="block text-xs font-normal text-slate-500">고시 기준 {c.credits ?? "확인 필요"}학점 · 취득일 및 인정조건 확인</span></span><span>추가</span></button>)}
         {certificates.map(c => <div key={c.id} className="space-y-2 rounded-xl border bg-white p-4"><div className="flex justify-between gap-2 text-sm font-bold">{c.name}<button type="button" onClick={() => {setCertificates(prev => prev.filter(v => v.id !== c.id));setConfirmNotPreviouslyCounted(false);}}>삭제</button></div><Field label="자격증 취득일"><input type="date" max={todayKorea()} className={inputStyle} value={c.acquiredOn} onChange={e => setCertificates(prev => prev.map(v => v.id === c.id ? {...v,acquiredOn:e.target.value} : v))}/></Field><label className="flex gap-2 text-xs"><input type="checkbox" checked={c.alreadyIncluded} onChange={e => {setCertificates(prev => prev.map(v => v.id === c.id ? {...v,alreadyIncluded:e.target.checked} : v));setConfirmNotPreviouslyCounted(false);}}/>기존 보유학점에 이미 포함된 자격증입니다.</label></div>)}
         <Field label="기존에 비전공 자격증 학점을 인정받으셨나요?"><select className={inputStyle} value={slotUsed === undefined ? "unknown" : String(slotUsed)} onChange={e => {setSlotUsed(e.target.value === "unknown" ? undefined : e.target.value === "true");setConfirmNotPreviouslyCounted(false);}}><option value="unknown">잘 모르겠어요</option><option value="false">아니요</option><option value="true">네</option></select></Field>
         <label className="flex gap-2 rounded-xl bg-white p-3 text-xs"><input type="checkbox" checked={confirmNotPreviouslyCounted} disabled={slotUsed !== false || creditStatus === "unknown" || certificates.some(c => c.alreadyIncluded)} onChange={e => setConfirmNotPreviouslyCounted(e.target.checked)}/>등록한 자격증은 기존 보유학점에 포함되지 않았습니다.</label>
-        <p className="text-xs leading-5 text-amber-700">중복 여부가 불확실하거나 인정조건 검토가 필요한 자격증은 자동 합산하지 않습니다. 현재 일부 자격증만 자동 반영됩니다.</p>
+        <p className="text-xs leading-5 text-amber-700">
+  등록한 자격증 중 가장 높은 인정 가능 학점을
+  예상 일반학점으로 반영합니다.
+  기존 인정학점과 중복되거나 인정 여부가
+  불확실한 경우 실제 인정조건을 확인해야 합니다.
+</p>
         <button type="button" className={nextButtonClass} disabled={!certificates.length || certificates.some(c => !/^\d{4}-\d{2}-\d{2}$/.test(c.acquiredOn) || c.acquiredOn > todayKorea())} onClick={() => setStep(5)}>등록 완료</button>
         <button type="button" className={optionClass} onClick={() => {setCertificateStatus("unknown");setCertificates([]);setConfirmNotPreviouslyCounted(false);setSlotUsed(undefined);setStep(5);}}>자격증 정보가 정확하지 않아요</button>
       </div>}
@@ -1254,7 +1356,100 @@ const openStudyConsultation = () => {
               </div>
 
 
-{isHighSchool && result.certificateAnalysis && certificateStatus === "yes" && <div className="space-y-2 rounded-2xl border border-blue-100 bg-white p-4"><h3 className="text-sm font-black">자격증 인정학점 분석</h3><p className="text-sm font-bold text-blue-700">추가 일반학점 {result.certificateAnalysis.general}학점</p>{result.certificateAnalysis.candidates.map((c,i) => <div key={`${c.id}-${i}`} className="rounded-xl bg-slate-50 p-3 text-xs">{c.name} · {result.certificateAnalysis?.applied?.id === c.id ? `${c.credits}학점 반영` : c.reason || "미반영 (인정 한도 또는 중복 확인)"}</div>)}<p className="text-xs text-amber-700">실제 인정 여부는 자격증 및 학점인정 내역 확인 후 확정됩니다.</p></div>}
+{isHighSchool &&
+  result.certificateAnalysis &&
+  certificateStatus === "yes" && (
+    <div className="space-y-3 rounded-2xl border border-blue-100 bg-white p-4">
+
+      <h3 className="text-sm font-black">
+        자격증 인정학점 분석
+      </h3>
+
+      {result.certificateAnalysis.candidates.map((c, i) => {
+        const applied =
+          result.certificateAnalysis?.applied?.id === c.id &&
+          c.credits > 0;
+
+        return (
+          <div
+            key={`${c.id}-${i}`}
+            className={`rounded-xl border p-3 ${
+              applied
+                ? "border-blue-200 bg-blue-50"
+                : "border-slate-100 bg-slate-50"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-bold">
+                {c.name}
+              </span>
+
+              <span className="text-sm font-black text-blue-700">
+                {c.credits > 0
+                  ? `${c.credits}학점`
+                  : "미반영"}
+              </span>
+            </div>
+
+            <p className="mt-1 text-xs text-slate-600">
+              {applied
+                ? "최고 예상학점 자동 반영"
+                : c.credits > 0
+                  ? result.certificateAnalysis?.blocked
+                    ? "기존 인정학점 또는 중복 여부 확인 필요"
+                    : "비전공 자격증 인정 개수 제한으로 미반영"
+                  : c.reason || "인정조건 확인 필요"}
+            </p>
+          </div>
+        );
+      })}
+
+      <div className="space-y-2 border-t border-slate-100 pt-3">
+        <div className="flex justify-between text-sm">
+          <span>기존 추가 일반학점</span>
+          <strong>
+            {creditStatus === "known"
+              ? existingCredits.general
+              : 0}학점
+          </strong>
+        </div>
+
+        <div className="flex justify-between text-sm">
+          <span>자격증 추가 예상학점</span>
+          <strong className="text-blue-700">
+            +{result.certificateAnalysis.general}학점
+          </strong>
+        </div>
+
+        <div className="flex justify-between text-sm font-bold">
+          <span>추가 일반학점 합계</span>
+          <span>
+            {(creditStatus === "known"
+              ? existingCredits.general
+              : 0) +
+              result.certificateAnalysis.general}학점
+          </span>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between rounded-xl bg-blue-50 p-3">
+        <span className="text-sm font-bold text-blue-900">
+          총 보유 예상학점
+        </span>
+
+        <span className="text-xl font-black text-blue-700">
+          {totalExistingCredits +
+            result.certificateAnalysis.general}학점
+        </span>
+      </div>
+
+      <p className="text-xs leading-5 text-amber-700">
+        실제 인정 여부는 자격증 취득조건,
+        유효기간 및 기존 학점인정 내역 확인 후
+        확정됩니다.
+      </p>
+    </div>
+)}
 {/* 예상일 결과 상담 신청 */}
 <div className="space-y-3 rounded-2xl border border-blue-100 bg-white p-5">
 

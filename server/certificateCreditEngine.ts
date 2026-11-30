@@ -7,19 +7,18 @@ export type CertificateSelection = {
 };
 const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s()·ㆍ-]/g, '').replace(/컴활/g, '컴퓨터활용능력');
 const entries = catalog.entries;
-// Explicitly reviewed standard-credit rows only. Other rows remain search-only.
-const standardRules: Record<string, { name: string; current: number; old: number }> = {
-  '28-39-375': { name: '용접기능장', current: 30, old: 39 },
-  '28-38-349': { name: '자동차정비산업기사', current: 16, old: 24 },
-  '28-66-815': { name: '컴퓨터활용능력 1급', current: 14, old: 18 },
-  '28-66-816': { name: '컴퓨터활용능력 2급', current: 6, old: 8 },
-};
+// Catalog-based estimates; final eligibility requires document review.
+type CatalogEntry = (typeof entries)[number];
+function estimatedCredits(entry: CatalogEntry, acquiredOn: string): number {
+  const value = acquiredOn < '2009-03-01' ? entry.oldCredits ?? entry.credits : entry.credits;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+}
 export function searchCertificates(query: string) {
   const q = normalize(query);
   if (!q) return [];
   return entries.filter(e => normalize(e.name).includes(q))
     .sort((a,b) => Number(normalize(b.name) === q) - Number(normalize(a.name) === q))
-    .slice(0, 50).map(e => ({ ...e, review: true, autoApply: false, hasStandardRule: !!standardRules[e.id] }));
+    .slice(0, 50).map(e => ({ ...e, review: true, autoApply: false, hasStandardRule: false }));
 }
 function validDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -30,17 +29,16 @@ export function resolveCertificateCredits(items: CertificateSelection[], options
   const seen = new Set<string>();
   const candidates = items.map(item => {
     const entry = entries.find(e => e.id === item.id);
-    const rule = standardRules[item.id];
+    const credits = entry ? estimatedCredits(entry, item.acquiredOn) : 0;
     let reason = '';
     if (seen.has(item.id)) reason = '중복 등록';
     else if (!entry) reason = '등록되지 않은 자격증';
     else if (item.alreadyIncluded) reason = '기존 보유학점에 포함';
     else if (!validDate(item.acquiredOn)) reason = '취득일 확인 필요';
-    else if (!rule || entry.name !== rule.name || entry.credits !== rule.current || entry.oldCredits !== rule.old) reason = '공식 인정조건 추가 검토 필요';
-    // Historical awards require additional name and eligibility checks.
-    else if (item.acquiredOn < '2009-03-01') reason = '구 기준 취득 자격 확인 필요';
+    else if (entry.name === '사회복지사 1급') reason = '전공 연계 자격증 별도 확인 필요';
+    else if (!credits) reason = '인정학점 확인 필요';
     seen.add(item.id);
-    return { ...item, name: entry?.name ?? item.id, credits: reason ? 0 : rule.current, reason, requiresReview: !!reason };
+    return { ...item, name: entry?.name ?? item.id, credits: reason ? 0 : credits, reason: reason || "고시 기준 예상학점 · 취득조건 및 유효기간 확인 필요", requiresReview: true };
   });
   const blocked = options.existingCertificateSlotUsed !== false || options.confirmNotPreviouslyCounted !== true || items.some(i => i.alreadyIncluded);
   const applied = blocked ? undefined : candidates.filter(c => c.credits > 0).sort((a,b) => b.credits-a.credits || a.id.localeCompare(b.id))[0];
