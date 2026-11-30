@@ -647,10 +647,6 @@ const certificateAnalysis =
     {
       existingCertificateSlotUsed:
         personalInput?.existingCertificateSlotUsed,
-
-      confirmNotPreviouslyCounted:
-        personalInput?.confirmNotPreviouslyCounted === true &&
-        personalInput?.creditStatus !== "unknown",
     }
   );
 

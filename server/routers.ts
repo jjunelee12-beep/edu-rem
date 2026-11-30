@@ -4163,8 +4163,15 @@ certificates: z.array(
       .min(1)
       .max(100),
 
+    acquisitionPeriod: z.enum([
+      "before",
+      "after",
+      "unknown",
+    ]).optional(),
+
     acquiredOn: z.string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/),
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
 
     alreadyIncluded: z.boolean()
       .default(false),

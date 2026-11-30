@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import ConsultationForm from "@/components/ConsultationForm";
+import ConsultationForm, {
+  type PreStudyConsultation,
+} from "@/components/ConsultationForm";
 import SocialWelfarePressSection from "@/components/SocialWelfarePressSection";
 import "@/styles/consultation.css";
 
@@ -7,12 +9,21 @@ const base = "/images/consultation/";
 const requirements = [["01","필수·선택과목"],["02","학위 취득요건"],["03","학점·학기 제한"],["04","실습 선이수 조건"],["05","행정절차"],["06","자격증 신청"]];
 const checks = [["필수과목 설계","10 / 10"],["선택과목 설계","7 / 7"],["전체 설계과목","17 / 17"],["중복과목 검사","이상 없음"],["학점·학기 제한","충족"]];
 const admin = [["학습자등록","학점은행제 학습자로 등록"],["학점인정신청","이수한 과목을 학점으로 인정"],["학위신청 (해당자)","학위 취득요건 및 신청기간 확인"],["자격증 신청","최종 요건 확인 후 협회 신청"]];
-export default function ConsultationPage() {
+export default function ConsultationPage({
+  resultMode = false,
+  preStudyPlan = null,
+  pressNames = [],
+}: {
+  resultMode?: boolean;
+  preStudyPlan?: PreStudyConsultation | null;
+  pressNames?: string[];
+}) {
   const root = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLElement>(null);
   const hero = useRef<HTMLElement>(null);
   const [showFixed, setShowFixed] = useState(false);
   useEffect(() => {
+    if (resultMode) { setShowFixed(false); return; }
     const update = () => setShowFixed(Boolean(form.current && hero.current && hero.current.getBoundingClientRect().bottom < 100 && form.current.getBoundingClientRect().top > window.innerHeight - 100));
     update();
     window.addEventListener("scroll", update, { passive: true });
@@ -20,19 +31,20 @@ export default function ConsultationPage() {
     const resize = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
     if (root.current) resize?.observe(root.current);
     return () => { window.removeEventListener("scroll", update); window.removeEventListener("resize", update); resize?.disconnect(); };
-  }, []);
+  }, [resultMode]);
   const jump = () => form.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   useEffect(() => {
     const el = root.current;
-    if (!el || !window.IntersectionObserver || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (resultMode || !el || !window.IntersectionObserver || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const observer = new IntersectionObserver(entries => entries.forEach(entry => {
       if (entry.isIntersecting) { entry.target.classList.add("cl-visible"); observer.unobserve(entry.target); }
     }), { threshold: 0.06 });
     el.querySelectorAll("[data-reveal]").forEach(node => observer.observe(node));
     el.classList.add("cl-motion");
     return () => { observer.disconnect(); el.classList.remove("cl-motion"); };
-  }, []);
+  }, [resultMode]);
   return <div className="cl-page" ref={root}>
+    {!resultMode && <>
     <section ref={hero} className="cl-hero cl-hero-integrated">
       <h1 className="cl-sr-only">사회복지사 2급, 이제는 안전하게 준비하세요.</h1>
       <img className="cl-hero-img" src={base+"consultation-hero.png"} width={1199} height={1312} alt="사회복지 통합지원센터. 사회복지사 2급 안전설계 시스템. 수업부터 실습, 행정절차, 자격증 신청까지 내 취득과정을 직접 확인할 수 있도록." fetchPriority="high" />
@@ -50,6 +62,7 @@ export default function ConsultationPage() {
       <div className="cl-photos"><figure data-reveal="left"><img src={base+"working-woman.png"} alt="직장과 학습을 병행하는 여성" loading="lazy"/><figcaption>직장과 학습 병행</figcaption></figure><figure data-reveal="right"><img src={base+"parenting-woman.png"} alt="육아와 학습을 병행하는 여성" loading="lazy"/><figcaption>육아와 학습 병행</figcaption></figure></div>
       <div className="cl-heading" data-reveal><p>일과 육아를 병행하면서 복잡한 기준을 모두 이해하고 담당자의 안내가 정확한지 직접 검토하기란 쉽지 않습니다.</p><h3>그렇다고 모든 과정을<br/>담당자에게만 의존해야 할까요?</h3></div>
     </section>
+    </>}
     <section className="cl-section cl-dark">
       <div className="cl-heading" data-reveal><span className="cl-kicker">03 / 학사관리시스템 개발 배경</span><h2>그래서 관리 방식부터<br/><em>바꿨습니다.</em></h2><p>담당자의 안내에만 의존하지 않고, 학습자 스스로 자신의 취득과정이 올바르게 진행되는지 확인할 수 있도록 학사관리시스템을 개발했습니다.</p></div>
       <div className="cl-roles">{[["01","담당자는 관리하고","개인별 학습계획과 일정 안내"],["02","시스템은 검증하고","입력된 학습설계의 취득요건 검사"],["03","학습자는 직접 확인합니다","내 일정과 진행상황을 한눈에"]].map(([n,t,d],i)=><article data-reveal={i%2?"right":"left"} key={n}><span>{n}</span><div><strong>{t}</strong><small>{d}</small></div></article>)}</div>
@@ -77,11 +90,18 @@ export default function ConsultationPage() {
     </section>
     <section className="cl-section cl-dark"><div className="cl-heading" data-reveal><span className="cl-kicker">04 / 정확한 학습설계</span><h2>교육원마다 수업일정은 달라도<br/>자격증 취득 기준은 같습니다.</h2><p>나에게 필요한 과목과 실제 신청 가능 시기를 먼저 확인하는 것이 중요합니다. 개인별 학력과 이수내역을 바탕으로 취득과정을 안내합니다.</p></div><button className="cl-button" onClick={jump}>내 취득과정 확인하기 →</button></section>
     <section className="cl-section cl-services"><div className="cl-heading" data-reveal><span className="cl-kicker">05 / 사회복지 통합지원센터</span><h2>자격증 준비부터<br/><em>취업 준비까지.</em></h2><p>자격증을 준비하면서 내 주변 실습기관과 앞으로 진출할 수 있는 일자리도 함께 확인하세요.</p></div>{[["실습기관 찾기","practice-map-mobile.png","내 주변 실습기관 위치를 지도에서 확인"],["일자리 찾기","employment-map-mobile.png","지역별 사회복지 채용정보 확인"]].map(([t,img,d],i)=><article className="cl-map" data-reveal={i?"right":"left"} key={img}><div><span className="cl-kicker">0{i+1}</span><h3>{t}</h3><p>{d}</p></div><img src={base+img} alt={t+" 화면 예시"} loading="lazy"/><small>화면 예시 · 상세정보는 등록자 로그인 후 확인</small></article>)}<div className="cl-requirements">{["자격증 신청 예상일","진로·성향 테스트","봉사활동 찾기","복지뉴스"].map(t=><div data-reveal="scale" key={t}><strong>{t}</strong></div>)}</div></section>
+    {!resultMode ? (
     <section className="cl-section cl-pale"><div className="cl-heading" data-reveal><span className="cl-kicker">06 / 센터 소식</span><h2>사회복지 통합지원센터 소식</h2></div><SocialWelfarePressSection /></section>
+    ) : pressNames.length > 0 ? (
+      <section className="cl-section cl-pale">
+        <div className="cl-heading"><span className="cl-kicker">MEDIA COVERAGE</span><h2>언론에 소개된<br/>사회복지 통합지원센터</h2></div>
+        <div className="cl-requirements">{pressNames.map(name => <div key={name}><strong>{name}</strong></div>)}</div>
+      </section>
+    ) : null}
     <section className="cl-section"><div className="cl-heading" data-reveal><span className="cl-kicker">07 / 자주 묻는 질문</span><h2>궁금한 점이 있으신가요?</h2></div><div className="cl-faq">{[["직장이나 육아와 병행할 수 있나요?","개인 일정에 맞춰 학습과 실습 계획을 확인해 드립니다."],["기존에 들었던 과목이 있다면?","이수내역과 적용 기준을 확인해 남은 과목을 안내합니다."],["상담하면 반드시 등록해야 하나요?","아닙니다. 상담 신청은 교육과정 등록과 별개입니다."]].map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
     <section className="cl-section cl-dark cl-final"><div className="cl-heading" data-reveal><span className="cl-kicker">08 / 나에게 맞는 취득과정</span><h2>막막했던 자격증 준비,<br/><em>정확한 계획부터 시작하세요.</em></h2><p>내 학력에 필요한 과목, 실습 가능 시기, 자격증 신청 예상일까지 확인해 드립니다.</p></div></section>
-    <section ref={form} className="cl-form"><ConsultationForm /></section>
-    <footer className="cl-footer"><a href="/employment-center">사회복지 통합지원센터 바로가기 →</a></footer>
-    {showFixed && <div className="cl-fixed"><button className="cl-button" onClick={jump}>무료 상담 신청하기 →</button></div>}
+    <section ref={form} className="cl-form"><ConsultationForm preStudyPlan={preStudyPlan} inlineMode={resultMode} /></section>
+    {!resultMode && <footer className="cl-footer"><a href="/employment-center">사회복지 통합지원센터 바로가기 →</a></footer>}
+    {!resultMode && showFixed && <div className="cl-fixed"><button className="cl-button" onClick={jump}>무료 상담 신청하기 →</button></div>}
   </div>;
 }

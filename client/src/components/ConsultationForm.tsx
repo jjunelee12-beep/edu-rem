@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { trpc } from "@/lib/trpc";
 const CENTER_LOGO = "/images/employment-center/social-welfare-logo.png";
 const CONSULTATION_TOKEN = (import.meta.env.VITE_SUPPORT_CONSULTATION_TOKEN || "").trim();
@@ -11,10 +11,13 @@ export type PreStudyConsultation = {
 export default function ConsultationForm({
   preStudyPlan = null,
   dialogMode = false,
+  inlineMode = false,
 }: {
   preStudyPlan?: PreStudyConsultation | null;
   dialogMode?: boolean;
+  inlineMode?: boolean;
 }) {
+  const privacyId = useId();
   const [clientName, setClientName] = useState("");
   const [phone, setPhone] = useState("");
   const [finalEducation, setFinalEducation] =
@@ -147,26 +150,26 @@ const consultationBackground =
   return (
   <div
     className={`${consultationBackground} !text-white ${
-      dialogMode
-        ? "w-full"
-        : `min-h-[calc(100dvh-60px)] px-4 pt-4 ${
-            new URLSearchParams(window.location.search)
-              .get("embed") === "1"
-              ? "pb-5"
-              : "pb-24"
-          }`
-    }`}
+  dialogMode || inlineMode
+    ? "w-full"
+    : `min-h-[calc(100dvh-60px)] px-4 pt-4 ${
+        new URLSearchParams(window.location.search)
+          .get("embed") === "1"
+          ? "pb-5"
+          : "pb-24"
+      }`
+}`}
     style={{
       color: "#ffffff",
       colorScheme: "light",
     }}
   >
     <div
-      className={`mx-auto w-full max-w-[460px] ${
-        dialogMode
-          ? "px-4 pb-5 pt-7"
-          : "px-1 pb-4 pt-3"
-      }`}
+     className={`mx-auto w-full max-w-[460px] ${
+  dialogMode || inlineMode
+    ? "px-4 pb-5 pt-7"
+    : "px-1 pb-4 pt-3"
+}`}
     >
         {/* 상단 정식 로고 */}
         <div className="flex justify-center">
@@ -364,7 +367,7 @@ style={{
 <div className="border-t border-[#49638d] pt-4">
   <div className="flex items-center gap-2.5">
     <input
-      id="consultation-privacy"
+      id={privacyId}
       type="checkbox"
       checked={agree}
       onChange={e => setAgree(e.target.checked)}
@@ -372,7 +375,7 @@ style={{
     />
 
     <label
-      htmlFor="consultation-privacy"
+      htmlFor={privacyId}
       className="min-w-0 flex-1 cursor-pointer text-[13px] font-semibold leading-5 !text-white"
     >
       개인정보 수집·이용 동의 (필수)
@@ -412,8 +415,8 @@ style={{
 
                   <p>
                     {isPreStudyConsultation
-                      ? "이름, 연락처, 최종학력, 상담 희망시간, 문의내용, 기존 이수과목 및 이수연도, 보유학점, 학습설계 계산 결과"
-                      : "이름, 연락처, 최종학력, 상담 희망시간, 문의내용"}
+  ? "이름, 연락처, 최종학력, 상담 희망시간, 문의내용, 기존 이수과목 및 이수연도, 보유학점, 보유 자격증 및 취득 시기, 자격증 인정 예상학점, 학습설계 계산 결과"
+  : "이름, 연락처, 최종학력, 상담 희망시간, 문의내용"}
                   </p>
                 </div>
 
