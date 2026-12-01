@@ -43,25 +43,69 @@ const browserEnv = Object.fromEntries(
         await writeFile(path + '.withwave-tmp', JSON.stringify(prefs), { mode: 0o600 });
         await rename(path + '.withwave-tmp', path);
     }
-    return chromium.launchPersistentContext(profile, {
-        channel: cloud ? 'chromium' : 'chrome',
-        chromiumSandbox: cloud ? process.env.NAVER_CHROMIUM_SANDBOX !== '0' : true,
-        headless: cloud,
-        ...(cloud ? {
-    env: browserEnv,
-    timezoneId: 'Asia/Seoul',
-    locale: 'ko-KR',
-    acceptDownloads: false,
-    args: [
-        '--disable-dev-shm-usage',
-        '--disable-save-password-bubble'
-    ]
-} : {}),
-        viewport: {
-            width: 1600,
-            height: 1000
+        try {
+        if (cloud) {
+            console.log('[ContentStudio][Chromium] Starting browser', {
+                uid: process.getuid?.(),
+                gid: process.getgid?.(),
+                sandbox: process.env.NAVER_CHROMIUM_SANDBOX !== '0',
+                profile,
+                executable: chromium.executablePath(),
+                platform: process.platform,
+                arch: process.arch
+            });
         }
-    });
+
+        const context = await chromium.launchPersistentContext(profile, {
+            channel: cloud ? 'chromium' : 'chrome',
+
+            chromiumSandbox: cloud
+                ? process.env.NAVER_CHROMIUM_SANDBOX !== '0'
+                : true,
+
+            headless: cloud,
+
+            ...(cloud ? {
+                env: browserEnv,
+                timezoneId: 'Asia/Seoul',
+                locale: 'ko-KR',
+                acceptDownloads: false,
+
+                args: [
+                    '--disable-dev-shm-usage',
+                    '--disable-save-password-bubble'
+                ]
+            } : {}),
+
+            viewport: {
+                width: 1600,
+                height: 1000
+            }
+        });
+
+        if (cloud) {
+            console.log(
+                '[ContentStudio][Chromium] Browser started successfully'
+            );
+        }
+
+        return context;
+
+    } catch (error) {
+        if (cloud) {
+            console.error(
+                '[ContentStudio][Chromium] Launch failed'
+            );
+
+            console.error(
+                error instanceof Error
+                    ? error.stack || error.message
+                    : String(error)
+            );
+        }
+
+        throw error;
+    }
 }
 
 export async function ask(message) {
