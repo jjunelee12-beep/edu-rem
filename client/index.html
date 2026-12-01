@@ -19,6 +19,32 @@
     ) return;
 
     const origin = "https://welfareon.kr";
+
+// WelfareOn 전용 검색 결과 아이콘
+let favicon = document.querySelector('link[rel="icon"]');
+
+if (!favicon) {
+  favicon = document.createElement("link");
+  favicon.rel = "icon";
+  document.head.appendChild(favicon);
+}
+
+favicon.type = "image/png";
+favicon.href =
+  origin + "/images/employment-center/social-welfare-symbol-only.png";
+
+// WelfareOn 사이트 이름
+let siteName = document.querySelector(
+  'meta[property="og:site_name"]'
+);
+
+if (!siteName) {
+  siteName = document.createElement("meta");
+  siteName.setAttribute("property", "og:site_name");
+  document.head.appendChild(siteName);
+}
+
+siteName.content = "사회복지통합지원센터";
     const path = window.location.pathname.replace(/\/+$/, "") || "/";
     const section = new URLSearchParams(
       window.location.search

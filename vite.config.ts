@@ -150,6 +150,46 @@ function vitePluginManusDebugCollector(): Plugin {
 function vitePluginWelfareSEO(): Plugin {
   const origin = "https://welfareon.kr";
 
+  const siteName = "사회복지통합지원센터";
+
+  const faviconUrl =
+  `${origin}/images/employment-center/social-welfare-symbol-only.png`;
+
+const logoUrl =
+  `${origin}/images/employment-center/social-welfare-logo.png`;
+
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": `${origin}/#website`,
+        url: `${origin}/`,
+        name: siteName,
+        alternateName: [
+          "사회복지 통합지원센터",
+          "WelfareOn",
+          "welfareon.kr",
+        ],
+        inLanguage: "ko-KR",
+        publisher: {
+          "@id": `${origin}/#organization`,
+        },
+      },
+      {
+        "@type": "Organization",
+        "@id": `${origin}/#organization`,
+        name: siteName,
+        alternateName: "WelfareOn",
+        url: `${origin}/`,
+        logo: {
+          "@type": "ImageObject",
+          url: logoUrl,
+        },
+      },
+    ],
+  };
+
   const pages = [
     {
       file: "seo-consultation.html",
@@ -266,15 +306,27 @@ function vitePluginWelfareSEO(): Plugin {
             /<\/head>/i,
             `
     <meta name="description" content="${description}" />
-    <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="${canonical}" />
-    <meta property="og:site_name" content="사회복지 통합지원센터" />
-    <meta property="og:title" content="${title}" />
-    <meta property="og:description" content="${description}" />
-    <meta property="og:url" content="${canonical}" />
-    <meta property="og:type" content="website" />
-    <meta property="og:locale" content="ko_KR" />
-  </head>`
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="${canonical}" />
+
+<!-- WelfareOn Branding -->
+<link rel="icon" type="image/png" href="${faviconUrl}" />
+<link rel="apple-touch-icon" href="${faviconUrl}" />
+
+<meta name="application-name" content="${siteName}" />
+<meta property="og:site_name" content="${siteName}" />
+<meta property="og:title" content="${title}" />
+<meta property="og:description" content="${description}" />
+<meta property="og:url" content="${canonical}" />
+<meta property="og:type" content="website" />
+<meta property="og:locale" content="ko_KR" />
+
+<!-- Google Structured Data -->
+<script type="application/ld+json">
+${JSON.stringify(structuredData)}
+</script>
+
+</head>`
           );
 
         fs.writeFileSync(
