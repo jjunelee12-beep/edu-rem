@@ -240,7 +240,7 @@ async function getContents() {
 
 
 // Explicitly enforce the existing superhost role and SaaS lock; do not use the
-// generic raw-input error logger for remote login text (which may be a password).
+// generic raw-input error logger for private administrator operations.
 const studioProcedure = publicProcedure.use(async ({ctx,next}) => {
   if (!ctx.user || ctx.user.role !== "superhost") throw new TRPCError({code:"FORBIDDEN",message:"Superhost 전용 기능입니다."});
   await requireSaasAdminUnlocked(Number(ctx.user.id));
@@ -253,17 +253,14 @@ const actions=z.union([
   z.object({type:z.literal("start"),contentId:z.string().uuid(),mode:z.enum(["now","reserved"]),reservedAt:z.string().max(16).nullable()}),
   z.object({type:z.enum(["exclude","restore"]),contentId:z.string().uuid()}),
   z.object({type:z.literal("reconcile"),contentId:z.string().uuid(),result:z.enum(["published","reserved","not_published"]),confirmed:z.literal(true),url:z.string().max(512).optional(),publishedAt:z.string().max(16).optional()}),
-  z.object({type:z.enum(["check_login","approve","cancel"]),...ids}),
+  z.object({type:z.enum(["check_login","refresh_qr","approve","cancel"]),...ids}),
   z.object({type:z.literal("confirm_result"),...ids,confirmed:z.literal(true),url:z.string().max(512).optional(),publishedAt:z.string().max(16).optional()}),
-  z.object({type:z.literal("input"),...ids,inputType:z.literal("click"),x:z.number().min(0).lt(1600),y:z.number().min(0).lt(1000)}),
-  z.object({type:z.literal("input"),...ids,inputType:z.literal("text"),ciphertext:z.string().regex(/^[A-Za-z0-9+/]{342}==$/)}),
-  z.object({type:z.literal("input"),...ids,inputType:z.literal("key"),key:z.enum(["Tab","Shift+Tab","Enter","Backspace","Delete","Escape","ControlOrMeta+A"])}),
   z.object({type:z.literal("input"),...ids,inputType:z.literal("scroll"),dy:z.number().min(-1000).max(1000)}),
 ]);
 export const contentStudioRouter=router({
   list:studioProcedure.query(()=>getContents()),
   cloudStatus:studioProcedure.query(({ctx})=>studioStatus(Number(ctx.user.id))),
   cloudAction:studioProcedure.input(actions).mutation(({ctx,input})=>studioAction(Number(ctx.user.id),input)),
-  // Screens are requested by mutation so screenshots and login inputs never appear in URLs.
+  // Screens are requested by mutation so screenshots never appear in URLs.
   cloudScreen:studioProcedure.input(z.object(ids)).mutation(({ctx,input})=>studioScreen(Number(ctx.user.id),input)),
 });
