@@ -1,0 +1,33 @@
+{
+  "id": "crm-settlement",
+  "group": "educanvas-crm",
+  "category": "EduCanvas CRM",
+  "title": "정산관리",
+  "problem": "신규 및 기존 등록 건과 정산 내역을 따로 확인하는 번거로움",
+  "facts": [
+    "운영자 설명에 따르면 신규·기존 구분을 포함한 정산관리 기능을 운영한다.",
+    "학생관리와 정산 기록을 구분하면서 필요한 업무 연결을 유지하는 것이 중요하다.",
+    "회계 및 세무 신고를 대신한다고 표현하지 않으며 금액·수수료는 원고에 노출하지 않는다."
+  ],
+  "checklist": [
+    "정산 대상 및 기준 확인",
+    "업무 기록과 대조",
+    "회계 증빙 별도 보관"
+  ],
+  "topics": [
+    "학점은행제 정산관리의 필요성",
+    "신규 기존 등록 관리 구분",
+    "교육기관의 운영 기록 관리"
+  ],
+  "sourceIds": [
+    "operator",
+    "example"
+  ],
+  "related": [
+    "crm-student",
+    "crm-approval"
+  ],
+  "status": "operator_review",
+  "reviewedOn": "2026-12-02",
+  "publicationNotes": "운영자 검토 후 사용. 가상 위험 유형을 실제 피해 사례처럼 표현하지 않는다. 운영자 제공 설명은 출시 상태 및 화면 확인 후 확정 표현."
+}

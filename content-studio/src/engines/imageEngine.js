@@ -1,23 +1,52 @@
 import {chromium} from 'playwright';
 import {join} from 'node:path';
+import {readFile} from 'node:fs/promises';
+import {selectPhotos,loadPhotos} from './photoLibrary.js';
+import {remotePhotos,rememberPhoto,coverPhoto} from '../integrations/pixabay.js';
 import {captureCenter,captureAllowed} from '../config.js';
 import {designs} from '../../templates/designs.js';
+import {premiumHtml} from './premiumDesign.js';
+import {imagePlan} from './editorialPlan.js';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function cardHtml(card,design,i,category){const [bg,fg,accent]=design.palette;return `<html lang="ko"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:${bg};color:${fg};font-family:'Noto Sans CJK KR','Malgun Gothic',sans-serif}main{width:1080px;height:1080px;padding:76px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}header,footer{font-size:27px;position:relative;z-index:1}header{display:flex;justify-content:space-between}footer{border-top:2px solid ${accent};padding-top:24px}section{position:relative;z-index:1;padding:20px;min-width:0}h1{font-size:76px;line-height:1.25;margin:0 0 32px;overflow-wrap:anywhere;word-break:keep-all}p{font-size:42px;line-height:1.45;margin:0;overflow-wrap:anywhere;word-break:keep-all}.mark{font-size:32px;color:${accent};font-weight:bold;margin-bottom:36px}.center section{text-align:center}.panel section{border-radius:40px;background:color-mix(in srgb, ${bg}, ${fg} 7%);padding:55px}.split section{border-left:18px solid ${accent};padding-left:48px}.outline section{border:3px solid ${accent};padding:55px}.editorial .mark:before{content:'';display:block;width:110px;height:12px;background:${accent};margin-bottom:30px}.decor{position:absolute;width:440px;height:440px;border:2px solid ${accent};border-radius:50%;right:-170px;top:100px;opacity:.23}</style><main class="${design.layout}"><div class="decor"></div><header><b>WITHWAVE</b><span>${esc(category)} / ${String(i+1).padStart(2,'0')}</span></header><section><div class="mark">${i===0?'WELFARE GUIDE':i===6?'INFORMATION':'KEY POINT · '+String(i).padStart(2,'0')}</div><h1>${esc(card.cardTitle)}</h1><p>${esc(card.cardText)}</p></section><footer>사회복지 통합지원센터 · welfareon.kr</footer></main></html>`;}
+export const cardHeight=i=>i===0?1080:840;
+export function cardHtml(card,design,i,options={}){return premiumHtml(card,design,i,options);}
+async function photoData(photo){if(!photo)return null;try{const bytes=await readFile(photo.path);const ext=photo.file.split('.').pop().toLowerCase();const mime=ext==='jpg'||ext==='jpeg'?'jpeg':ext==='webp'?'webp':'png';return {data:`data:image/${mime};base64,${bytes.toString('base64')}`,credit:photo.provider==='Pixabay'?`참고 이미지 · Pixabay / ${photo.user||''} · #${photo.id}`:''};}catch{return null;}}
 export async function images(d,dir,category='사회복지사 2급'){
- const cards=[{cardTitle:d.title,cardText:'알아두면 도움이 되는 정보'},...d.sections,{cardTitle:'더 알아보기',cardText:'welfareon.kr'}];
+ const base=imagePlan(d);
+ let remote=[];try{remote=await remotePhotos(base,d,dir);}catch{console.warn('Pixabay unavailable; using local photo or information card');}
+ const plan=selectPhotos(base,d,remote.length?remote:loadPhotos());
+ const cards=plan.map(x=>x.card);
+ // The blog title remains in the editor; the cover is a short topic label.
+ cards[0]={...cards[0],cardTitle:d.title};
+ const cover=await coverPhoto(d,dir,remote).catch(()=>null);
+ const mixedIndex=plan.findIndex((x,i)=>i>0&&x.photo&&x.card.cardItems?.length<=3&&x.card.cardItems?.length>0);
+ console.log(`Approved photo slots: ${plan.filter(x=>x.photo).length}`);
  const seed=Array.from(d.title).reduce((a,c)=>((a*31+c.codePointAt(0))>>>0),0);
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{const page=await browser.newPage({viewport:{width:1080,height:1080}});const files=[];
  for(let i=0;i<cards.length;i++){
- const design=designs[(seed+i*7)%designs.length];await page.setContent(cardHtml(cards[i],design,i,category));await page.evaluate(()=>document.fonts.ready);
- const fits=await page.evaluate(()=>{const s=document.querySelector('section'),f=document.querySelector('footer'),h=document.querySelector('header'),title=document.querySelector('h1'),p=document.querySelector('p');for(let k=0;k<12;k++){const r=s.getBoundingClientRect();if(r.bottom<=f.getBoundingClientRect().top-12&&r.top>=h.getBoundingClientRect().bottom+12&&s.scrollWidth<=s.clientWidth)return true;title.style.fontSize=(76-k*3)+'px';p.style.fontSize=(42-k*1.5)+'px';}return false;});if(!fits)throw new Error('Image overflow: '+i);
- const file=join(dir,`card-${i+1}.png`);await page.screenshot({path:file});files.push(file);console.log(`Image ${i+1}/7: ${design.id}`);
+ const file=join(dir,`card-${i+1}.png`);
+ if(plan[i].photo&&i!==mixedIndex){try{await renderPhoto(page,plan[i].photo,file);files.push(file);await rememberPhoto(plan[i].photo).catch(()=>console.warn("Photo history unavailable"));console.log(`Photo ${i+1}/${cards.length}: ${plan[i].photo.key}`);continue;}catch(e){console.warn('Photo unavailable; using information card:',plan[i].photo.key);}}
+ const design=designs[seed%6];const chosen=i===0?cover:i===mixedIndex?plan[i].photo:null;let data=await photoData(chosen);
+ await page.setViewportSize({width:1080,height:cardHeight(i)});
+ const render=async()=>{await page.setContent(cardHtml(cards[i],design,i,{photo:data,category,seed}));await page.evaluate(()=>document.fonts.ready);return page.evaluate(async()=>{const img=document.querySelector('img');if(!img)return true;try{await img.decode();return img.naturalWidth>=300&&img.naturalHeight>=300;}catch{return false;}});};
+ if(!await render()){data=null;await render();}
+ const fit=async()=>page.evaluate(()=>{const s=document.querySelector('section'),title=document.querySelector('h1'),p=document.querySelector('p'),items=[...document.querySelectorAll('li')];const all=[title,...(p?[p]:[]),...items];for(let k=0;k<18;k++){if(all.every(x=>{const r=x.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight-25&&x.scrollWidth<=x.clientWidth+1;})&&s.scrollHeight<=s.clientHeight+1)return true;for(const x of all)x.style.fontSize=Math.max(23,parseFloat(getComputedStyle(x).fontSize)*.94)+'px';}return false;});
+ let fits=await fit();if(!fits&&data){data=null;await render();fits=await fit();}if(!fits)throw new Error('Image overflow: '+i);
+ await page.screenshot({path:file});files.push(file);if(data&&chosen){await rememberPhoto(chosen).catch(()=>{});console.log(`Photo design ${i+1}/${cards.length}: ${chosen.key}`);}else console.log(`Image ${i+1}/${cards.length}`);
  }
- if(process.env.CAPTURE_PUBLIC_SITE==='1'){
+ if(process.env.CAPTURE_PUBLIC_SITE==='1'&&category==='사회복지 통합지원센터'){
  try{const file=await capturePublic(browser,d,dir,category);if(file)files.push(file);}catch(e){console.warn('Public screenshot skipped:',e.message);}}
  return files;}finally{await browser.close();}}
 
+// Convert local photos to the existing PNG pipeline. No network or external requests.
+async function renderPhoto(page,photo,file){
+ const bytes=await readFile(photo.path);const ext=photo.file.split('.').pop().toLowerCase();const mime=ext==='jpg'||ext==='jpeg'?'image/jpeg':ext==='webp'?'image/webp':'image/png';
+ await page.setViewportSize({width:1080,height:840});
+ await page.setContent(`<html><meta charset="utf-8"><style>body{margin:0;background:#fff}img{display:block;width:1080px;height:${photo.provider==='Pixabay'?800:840}px;object-fit:cover;object-position:center}footer{font:19px sans-serif;color:#53616c;text-align:right;padding:8px 20px}</style><img alt="" src="data:${mime};base64,${bytes.toString('base64')}">${photo.provider==='Pixabay'?`<footer>참고 이미지 · Pixabay${photo.user?' / '+esc(photo.user):''} · #${photo.id}</footer>`:''}</html>`);
+ const ok=await page.locator('img').evaluate(async img=>{try{await img.decode();return img.naturalWidth>=300&&img.naturalHeight>=300;}catch{return false;}});if(!ok)throw Error('Invalid or low-resolution photo');
+ await page.screenshot({path:file});
+}
 export function captureTarget(d,category){
  const title=d.title||'';
  const rules=[

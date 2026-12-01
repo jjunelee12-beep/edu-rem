@@ -1,0 +1,33 @@
+{
+  "id": "practice-portal",
+  "group": "student-portal",
+  "category": "사회복지 학사관리시스템",
+  "title": "현장실습 진행 상태",
+  "problem": "실습 신청 후 기관 섭외나 배정 여부를 알기 어려움",
+  "facts": [
+    "운영자 설명에 따른 진행 단계는 예정, 섭외 중, 섭외 완료, 배정 등이다.",
+    "단순 신청과 최종 배정은 다르며 기관 승인 및 실제 일정 확인이 필요하다.",
+    "실습 희망월과 선이수 조건을 함께 점검하는 것이 운영 목적이다."
+  ],
+  "checklist": [
+    "희망월 및 가능 지역 정리",
+    "선이수 확인",
+    "배정과 승인 문서 확인"
+  ],
+  "topics": [
+    "실습 배정 과정의 단계별 차이",
+    "실습 진행상태를 직접 확인해야 하는 이유",
+    "실습 예정월 관리의 중요성"
+  ],
+  "sourceIds": [
+    "operator",
+    "example"
+  ],
+  "related": [
+    "practice-assignment",
+    "practice-date"
+  ],
+  "status": "operator_review",
+  "reviewedOn": "2026-12-02",
+  "publicationNotes": "운영자 검토 후 사용. 가상 위험 유형을 실제 피해 사례처럼 표현하지 않는다. 운영자 제공 설명은 출시 상태 및 화면 확인 후 확정 표현."
+}

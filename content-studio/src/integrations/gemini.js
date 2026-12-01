@@ -7,21 +7,26 @@ const articleSchema = {
     intro: { type: 'STRING' },
     sections: {
       type: 'ARRAY',
-      minItems: 5,
-      maxItems: 5,
+      minItems: 4,
+      maxItems: 7,
       items: {
         type: 'OBJECT',
         properties: {
           heading: { type: 'STRING' },
           body: { type: 'STRING' },
+          highlight: { type: 'STRING' },
           cardTitle: { type: 'STRING' },
           cardText: { type: 'STRING' },
+          cardKind: { type: 'STRING', enum: ['steps','compare','checklist','insight'] },
+          cardItems: { type: 'ARRAY', minItems: 2, maxItems: 3, items: { type: 'STRING' } },
         },
         required: [
           'heading',
           'body',
           'cardTitle',
           'cardText',
+          'cardKind',
+          'cardItems',
         ],
       },
     },

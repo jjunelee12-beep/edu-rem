@@ -1,0 +1,33 @@
+{
+  "id": "crm-consultation",
+  "group": "educanvas-crm",
+  "category": "EduCanvas CRM",
+  "title": "상담관리",
+  "problem": "상담 기록과 이후 수강 계획이 별도로 관리되는 문제",
+  "facts": [
+    "운영자 설명에 따르면 상담 접수와 상담 상태, 학생 이관 업무를 관리한다.",
+    "상담에서 파악한 최종학력과 희망 과정, 미확인 사항은 인수인계의 기초 자료가 된다.",
+    "민감한 정보와 연락처는 필요한 권한에서만 다루며 공개 원고에 포함하지 않는다."
+  ],
+  "checklist": [
+    "상담 내용 정리",
+    "후속 확인 항목 지정",
+    "학생 등록 시 이관 내용 대조"
+  ],
+  "topics": [
+    "학점은행제 상담관리가 필요한 이유",
+    "상담 접수부터 학생 이관까지",
+    "상담 기록이 학습설계에 도움이 되는 이유"
+  ],
+  "sourceIds": [
+    "operator",
+    "example"
+  ],
+  "related": [
+    "crm-student",
+    "crm-handover"
+  ],
+  "status": "operator_review",
+  "reviewedOn": "2026-12-02",
+  "publicationNotes": "운영자 검토 후 사용. 가상 위험 유형을 실제 피해 사례처럼 표현하지 않는다. 운영자 제공 설명은 출시 상태 및 화면 확인 후 확정 표현."
+}

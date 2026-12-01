@@ -1,5 +1,6 @@
 
 import { guard, editor, allowPublishSettingsOnce, ask } from '../integrations/naver.js';
+import {enableRichClipboard,pasteRichBlock,finishRichParagraph,verifyRichBody} from './naverRich.js';
 
 // 공백 및 보이지 않는 문자 제거
 export const normalize = s =>
@@ -182,6 +183,8 @@ export async function fillDraft(page, draft, readyFrame, onProgress = () => {}) 
     console.log('Initial title verified:', draft.title);
     onProgress('제목 입력 및 검증 완료', 0);
 
+    // V2.4 rich formatting is opt-in per draft, old drafts keep the original input path.
+    if (draft.rich) await enableRichClipboard(page,f);
     // 본문 입력 시작
     await body.first().click();
 
@@ -268,20 +271,27 @@ export async function fillDraft(page, draft, readyFrame, onProgress = () => {}) 
                 continue;
             }
 
-            const lines = text.split('\n');
-
-            for (const [i, line] of lines.entries()) {
-                if (i > 0) {
-                    await page.keyboard.press('Enter');
+            if (draft.rich) {
+                await pasteRichBlock(page,f,item);
+                // A single block must enter the editor exactly once. Never retry an uncertain paste.
+                const desired=normalize(expected+text);
+                let accepted=false;
+                for(let i=0;i<20;i++){
+                    if(await readText(body)===desired){accepted=true;break;}
+                    await page.waitForTimeout(150);
                 }
-
-                await page.keyboard.insertText(line);
+                if(!accepted)throw Error('Rich text paste did not match; no automatic retry or publish');
+                await finishRichParagraph(page,f);
+            } else {
+                const lines = text.split('\n');
+                for (const [i, line] of lines.entries()) {
+                    if (i > 0) await page.keyboard.press('Enter');
+                    await page.keyboard.insertText(line);
+                }
+                await page.keyboard.press('Enter');
             }
-
             expected += text;
             textCount++;
-
-            await page.keyboard.press('Enter');
 
             console.log(
                 `Text block ${textCount} inserted`
@@ -326,6 +336,7 @@ export async function fillDraft(page, draft, readyFrame, onProgress = () => {}) 
         );
     }
 
+    if(draft.rich){await verifyRichBody(body,draft);console.log('V2.4 formatting and clickable link verified');}
     console.log('Editor text and image count verified');
     onProgress('제목·본문·이미지 검증 완료', imageCount);
 
@@ -372,4 +383,5 @@ export async function verifyDraft(frame, draft) {
         await frame.locator('.se-component.se-image').count() !== draft.count) {
         throw new Error('Final editor verification failed');
     }
+    if(draft.rich)await verifyRichBody(body,draft);
 }

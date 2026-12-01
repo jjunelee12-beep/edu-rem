@@ -1,0 +1,33 @@
+{
+  "id": "crm-implementation",
+  "group": "educanvas-crm",
+  "category": "EduCanvas CRM",
+  "title": "교육기관 CRM 도입 검토",
+  "problem": "기능 숫자만 보고 실제 업무 방식과 맞는지 판단하기 어려움",
+  "facts": [
+    "교육기관의 상담, 등록, 학습설계, 실습, 행정, 정산 흐름을 먼저 정리한다.",
+    "공통 업무와 역할별 권한, 데이터 이관, 실제 사용 편의성을 점검한다.",
+    "도입만으로 모든 누락이나 오류가 사라진다고 단정하지 않으며 기존 기록과 검토 절차를 유지한다."
+  ],
+  "checklist": [
+    "기관별 업무 목록 작성",
+    "사용자 권한 및 데이터 이관 검토",
+    "실제 기능과 운영 환경 확인"
+  ],
+  "topics": [
+    "학점은행제 CRM 도입 전 체크리스트",
+    "교육기관의 엑셀 관리에서 CRM 전환하기",
+    "CRM 도입 시 학사관리 기준 확인"
+  ],
+  "sourceIds": [
+    "operator",
+    "example"
+  ],
+  "related": [
+    "crm-overview",
+    "crm-security"
+  ],
+  "status": "operator_review",
+  "reviewedOn": "2026-12-02",
+  "publicationNotes": "운영자 검토 후 사용. 가상 위험 유형을 실제 피해 사례처럼 표현하지 않는다. 운영자 제공 설명은 출시 상태 및 화면 확인 후 확정 표현."
+}

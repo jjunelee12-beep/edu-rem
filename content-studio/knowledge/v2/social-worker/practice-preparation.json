@@ -1,0 +1,34 @@
+{
+  "id": "practice-preparation",
+  "group": "social-worker",
+  "category": "사회복지사 2급",
+  "title": "실습 선이수 및 준비",
+  "problem": "실습기관을 구했지만 과목 신청 요건을 충족하지 못할 수 있음",
+  "facts": [
+    "실습교육기관마다 선이수 과목, 신청 서류, 모집 일정이 달라질 수 있다.",
+    "교육기관이 인정하는 선이수 과목 목록과 성적 확인 기준을 먼저 확인한다.",
+    "기관실습 일정은 교육기관의 인정기간 및 세미나 일정에 맞춘다."
+  ],
+  "checklist": [
+    "성적증명서 확인",
+    "선이수 요건 대조",
+    "세미나 참석 가능 여부 확인"
+  ],
+  "topics": [
+    "실습 선이수 과목 확인 방법",
+    "실습 신청 전에 준비할 서류",
+    "직장인 실습 준비 순서"
+  ],
+  "sourceIds": [
+    "law",
+    "license",
+    "example"
+  ],
+  "related": [
+    "practice-course",
+    "practice-assignment"
+  ],
+  "status": "reference",
+  "reviewedOn": "2026-12-02",
+  "publicationNotes": "운영자 검토 후 사용. 가상 위험 유형을 실제 피해 사례처럼 표현하지 않는다. 운영자 제공 설명은 출시 상태 및 화면 확인 후 확정 표현."
+}

@@ -1,0 +1,34 @@
+{
+  "id": "crm-planning",
+  "group": "educanvas-crm",
+  "category": "EduCanvas CRM",
+  "title": "학습설계 및 학기표",
+  "problem": "담당자별 엑셀과 수기로 학기 계획을 관리할 때 변경 누락 가능",
+  "facts": [
+    "운영자 설명에 따르면 학습설계와 학기표 관리를 지원한다.",
+    "기존 학점, 예정 과목, 실제 이수, 기관별 수강 일정, 목표 학위를 구분하는 관리가 중요하다.",
+    "설계 자동화는 공식 인정과 자격 심사를 대신하지 않으며 데이터 변경 시 재검토한다."
+  ],
+  "checklist": [
+    "기존 이수내역 검토",
+    "학기 및 기관 제한 확인",
+    "변경된 학습계획 공유"
+  ],
+  "topics": [
+    "엑셀과 학습설계 시스템의 차이",
+    "학기표를 관리해야 하는 이유",
+    "학점은행제 설계 변경 관리"
+  ],
+  "sourceIds": [
+    "operator",
+    "credits",
+    "example"
+  ],
+  "related": [
+    "plan-error",
+    "safety-check"
+  ],
+  "status": "operator_review",
+  "reviewedOn": "2026-12-02",
+  "publicationNotes": "운영자 검토 후 사용. 가상 위험 유형을 실제 피해 사례처럼 표현하지 않는다. 운영자 제공 설명은 출시 상태 및 화면 확인 후 확정 표현."
+}

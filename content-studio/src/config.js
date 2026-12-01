@@ -1,4 +1,4 @@
-export const categories=['사회복지사 2급','사회복지 통합지원센터','사회복지 학사관리시스템','EduCanvas CRM'];
+export const categories=['사회복지사 2급','사회복지 통합지원센터','사회복지 학사관리시스템','EduCanvas CRM','학점은행제 피해 예방'];
 export const link='https://welfareon.kr';
 export const day=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 export function required(name){const v=process.env[name];if(!v)throw new Error(`Missing ${name}`);return v;}

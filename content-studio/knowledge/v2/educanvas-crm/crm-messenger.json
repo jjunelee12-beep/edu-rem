@@ -1,0 +1,33 @@
+{
+  "id": "crm-messenger",
+  "group": "educanvas-crm",
+  "category": "EduCanvas CRM",
+  "title": "업무 메신저와 공지",
+  "problem": "업무 전달과 학생별 진행 기록이 개인 메신저에 흩어질 수 있음",
+  "facts": [
+    "운영자 설명에 따르면 공지 및 업무 메신저 기능을 포함한다.",
+    "공지, 업무 요청, 개별 학생의 상담내용은 목적과 접근 범위가 다르다.",
+    "개인정보가 포함된 메시지의 공유 범위를 확인한다."
+  ],
+  "checklist": [
+    "업무 공지와 상담 구분",
+    "필요한 기록을 업무시스템에 반영",
+    "공유 권한 확인"
+  ],
+  "topics": [
+    "교육기관 업무 메신저 활용",
+    "업무 공지와 상담 기록을 구분하는 이유",
+    "학습담당자 간 소통 체계"
+  ],
+  "sourceIds": [
+    "operator",
+    "example"
+  ],
+  "related": [
+    "crm-handover",
+    "crm-security"
+  ],
+  "status": "operator_review",
+  "reviewedOn": "2026-12-02",
+  "publicationNotes": "운영자 검토 후 사용. 가상 위험 유형을 실제 피해 사례처럼 표현하지 않는다. 운영자 제공 설명은 출시 상태 및 화면 확인 후 확정 표현."
+}

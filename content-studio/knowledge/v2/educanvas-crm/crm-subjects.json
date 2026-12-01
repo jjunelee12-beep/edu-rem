@@ -1,0 +1,33 @@
+{
+  "id": "crm-subjects",
+  "group": "educanvas-crm",
+  "category": "EduCanvas CRM",
+  "title": "과목 마스터 및 자격 관리",
+  "problem": "담당자마다 다른 명칭이나 기준으로 과목을 등록하면 오류 가능",
+  "facts": [
+    "운영자 설명에 따르면 과목 마스터와 민간자격증 관리 모듈을 포함한다.",
+    "표준 과목 정보와 학습설계의 개별 입력을 구분하면 검토하기 쉽다.",
+    "민간자격증은 국가자격 및 법적 취업 요건과 구분한다."
+  ],
+  "checklist": [
+    "과목명과 기준 버전 확인",
+    "자격 종류 구분",
+    "공식 기준 변경 시 반영"
+  ],
+  "topics": [
+    "학점은행제 과목 마스터가 필요한 이유",
+    "표준 과목 정보와 학습설계",
+    "민간자격증과 국가자격증 구분"
+  ],
+  "sourceIds": [
+    "operator",
+    "example"
+  ],
+  "related": [
+    "crm-planning",
+    "missing-course"
+  ],
+  "status": "operator_review",
+  "reviewedOn": "2026-12-02",
+  "publicationNotes": "운영자 검토 후 사용. 가상 위험 유형을 실제 피해 사례처럼 표현하지 않는다. 운영자 제공 설명은 출시 상태 및 화면 확인 후 확정 표현."
+}

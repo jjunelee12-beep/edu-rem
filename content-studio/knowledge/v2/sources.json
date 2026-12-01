@@ -1,0 +1,69 @@
+{
+  "law": {
+    "name": "국가법령정보센터 사회복지사업법 시행규칙 제3조 및 별표 1",
+    "url": "https://www.law.go.kr/LSW/lsInfoP.do?lsId=007339",
+    "status": "공식 법령 확인 경로"
+  },
+  "license": {
+    "name": "한국사회복지사협회 자격관리센터",
+    "url": "https://www.welfare.net/lic/",
+    "status": "자격 신청 및 최신 기준 재확인 경로"
+  },
+  "univ": {
+    "name": "서울사이버대학교 사회복지사 자격 안내",
+    "url": "https://home.sjcu.ac.kr/welfare/curriculum/certificate-info01.do",
+    "status": "현행 기준 설명 확인"
+  },
+  "credits": {
+    "name": "국가평생교육진흥원 학점인정 주의사항",
+    "url": "https://www.cb.or.kr/creditbank/eduIntro/nEduIntro3_1.do",
+    "status": "공식 안내 확인"
+  },
+  "register": {
+    "name": "국가평생교육진흥원 학습자등록 신청",
+    "url": "https://www.cb.or.kr/creditbank/stuHelp/stuHelp1_2.do",
+    "status": "공식 안내 확인"
+  },
+  "recognition": {
+    "name": "국가평생교육진흥원 학점인정 신청",
+    "url": "https://www.cb.or.kr/creditbank/persInfo/nDocCreditReg.do",
+    "status": "공식 안내 확인"
+  },
+  "previous": {
+    "name": "국가평생교육진흥원 학점인정 대상학교",
+    "url": "https://www.cb.or.kr/creditbank/eduIntro/nEduIntro2_2.do",
+    "status": "공식 안내 확인"
+  },
+  "courses": {
+    "name": "국가평생교육진흥원 평가인정 학습과정",
+    "url": "https://www.cb.or.kr/creditbank/eduIntro/nEduIntro2_1.do",
+    "status": "공식 안내 확인"
+  },
+  "center": {
+    "name": "사회복지 통합지원센터 운영자 제공 화면 소스(2026-11-30)",
+    "status": "제공된 EmploymentCenterPage 소스 기준, 실서비스 재확인 필요"
+  },
+  "operator": {
+    "name": "운영자 제공 서비스 기능 설명",
+    "status": "관련 전체 구현 소스 미제공, 운영자 검토 필요"
+  },
+  "example": {
+    "name": "예방 목적의 가상 상황 및 일반 실무 체크리스트",
+    "status": "실제 사건이나 이용 후기 아님"
+  },
+  "jobs": {
+    "name": "고용24",
+    "url": "https://www.work24.go.kr/",
+    "status": "채용 공고 원문 확인 경로"
+  },
+  "volunteer": {
+    "name": "1365 자원봉사포털",
+    "url": "https://www.1365.go.kr/",
+    "status": "봉사 모집 원문 확인 경로"
+  },
+  "welfare": {
+    "name": "복지로",
+    "url": "https://www.bokjiro.go.kr/",
+    "status": "지원제도 공고 확인 경로"
+  }
+}

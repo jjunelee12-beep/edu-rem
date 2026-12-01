@@ -62,7 +62,7 @@ const unavailable = () => new TRPCError({code:"PRECONDITION_FAILED",message:"클
 
 // The browser process receives only the content engine configuration, never the
 // CRM database URL, session secret, R2 credentials, or payment API keys.
-const allowedEnv = ["PATH","LANG","LC_ALL","TZ","PLAYWRIGHT_BROWSERS_PATH","NOTION_API_KEY","NOTION_DATABASE_ID","GEMINI_API_KEY","GEMINI_MODEL","GEMINI_FALLBACK_MODELS","CAPTURE_PUBLIC_SITE","NAVER_BLOG_ID","NAVER_PROFILE_DIR","NAVER_CHROMIUM_SANDBOX","STUDIO_AUTO_GENERATE","STUDIO_CLOUD"];
+const allowedEnv = ["PATH","LANG","LC_ALL","TZ","PLAYWRIGHT_BROWSERS_PATH","NOTION_API_KEY","NOTION_DATABASE_ID","GEMINI_API_KEY","GEMINI_MODEL","GEMINI_FALLBACK_MODELS","CAPTURE_PUBLIC_SITE","PIXABAY_API_KEY","NAVER_BLOG_ID","NAVER_PROFILE_DIR","NAVER_CHROMIUM_SANDBOX","STUDIO_AUTO_GENERATE","STUDIO_CLOUD"];
 function workerEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const key of allowedEnv) if (process.env[key] !== undefined) env[key] = process.env[key];
