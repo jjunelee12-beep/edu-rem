@@ -249,7 +249,7 @@ const studioProcedure = publicProcedure.use(async ({ctx,next}) => {
 });
 const ids={jobId:z.string().uuid(),promptId:z.string().uuid()};
 const actions=z.union([
-  z.object({type:z.enum(["connect","check","disconnect"])}),
+  z.object({type:z.enum(["connect","check","disconnect","generate"])}),
   z.object({type:z.literal("start"),contentId:z.string().uuid(),mode:z.enum(["now","reserved"]),reservedAt:z.string().max(16).nullable()}),
   z.object({type:z.enum(["exclude","restore"]),contentId:z.string().uuid()}),
   z.object({type:z.literal("reconcile"),contentId:z.string().uuid(),result:z.enum(["published","reserved","not_published"]),confirmed:z.literal(true),url:z.string().max(512).optional(),publishedAt:z.string().max(16).optional()}),

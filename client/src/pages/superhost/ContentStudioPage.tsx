@@ -16,7 +16,7 @@ const fmt=(value?:string|null)=>{
 };
 const dayOf=(value?:string|null)=>value?(value.length===10?value:Number.isFinite(Date.parse(value))?kst(Date.parse(value)).slice(0,10):""):"";
 const labels:Record<string,string>={unknown:"로그인 미확인",connected:"로그인 확인 완료",login_required:"재로그인 필요",error:"연결 오류"};
-const generationLabels:Record<string,string>={idle:"대기",running:"원고 생성 중",done:"오늘 작업 종료",error:"생성 실패",interrupted:"중단 확인 필요"};
+const generationLabels:Record<string,string>={idle:"대기",running:"원고 생성 중",done:"원고 생성 완료",error:"생성 실패",interrupted:"중단 확인 필요"};
 const statusLabel=(status:string)=>status===PENDING?"미발행":status||"상태 없음";
 const badgeClass=(status:string)=>status==="발행 완료"?"border-emerald-200 bg-emerald-50 text-emerald-700":status==="예약 완료"?"border-blue-200 bg-blue-50 text-blue-700":["실패","발행 결과 확인 필요"].includes(status)?"border-red-200 bg-red-50 text-red-700":["발행 처리 중","생성 중"].includes(status)?"border-amber-200 bg-amber-50 text-amber-700":"";
 const field="h-10 w-full rounded-lg border bg-background px-3 text-sm";
@@ -87,6 +87,7 @@ function ContentStudioContent(){
     void refresh();return()=>{cancelled=true;if(timer)clearTimeout(timer);};
   },[client,jobId,promptId,promptKey,job?.stage]);
   useEffect(()=>{if(job?.endedAt)void list.refetch();},[job?.endedAt]);
+  useEffect(()=>{if(worker?.generation.lastAttempt&&["done","error","interrupted"].includes(worker.generation.state))void list.refetch();},[worker?.generation.state,worker?.generation.lastAttempt]);
   function openPublish(id:string,title:string,mode:"now"|"reserved"){
     setTarget({id,title,mode});setError("");setHour("09");setMinute("00");
     setDate(kst().slice(11,16)>="09:00"?kst(Date.now()+86400000).slice(0,10):kst().slice(0,10));
@@ -105,7 +106,7 @@ function ContentStudioContent(){
     <div className="grid gap-3 md:grid-cols-3">
       <Card className="rounded-2xl"><CardContent className="space-y-3 p-4"><div className="flex items-center gap-2"><Monitor className="h-5 w-5 text-primary"/><h2 className="font-semibold">네이버 계정 연결</h2></div><div className="text-sm"><Badge variant="outline" className={account?.state==="connected"?"border-emerald-200 text-emerald-700":""}>{status.isError?"발행 엔진 연결 오류":labels[account?.state??"unknown"]??"미확인"}</Badge><span className="ml-2">{account?.blogId??"-"}</span></div><p className="text-xs text-muted-foreground">마지막 확인: {fmt(account?.lastChecked)} · 확인 시점의 상태이며 로그인 만료 가능</p><div className="flex flex-wrap gap-2"><Button size="sm" disabled={!ready} onClick={()=>void send({type:"connect"})}>QR 로그인 / 재연결</Button><Button variant="outline" size="sm" disabled={!ready} onClick={()=>void send({type:"check"})}>상태 확인</Button><Button variant="outline" size="sm" disabled={!ready} onClick={()=>{if(window.confirm("서버에 저장된 네이버 브라우저 프로필을 삭제합니다. 계속할까요?"))void send({type:"disconnect"});}}>연결 해제</Button></div></CardContent></Card>
       <Card className="rounded-2xl"><CardContent className="space-y-3 p-4"><h2 className="font-semibold">Notion 연결</h2><Badge variant="outline" className={!list.isError&&data?"border-emerald-200 text-emerald-700":""}>{list.isError?"조회 오류":data?"연결 정상":"조회 중"}</Badge><div className="text-sm">콘텐츠 {data?.summary.total??"-"}건 · AI 토큰 {data?.summary.totalTokens?.toLocaleString()??"-"}</div><p className="text-xs text-muted-foreground">최근 동기화: {fmt(data?.syncedAt)}</p></CardContent></Card>
-      <Card className="rounded-2xl"><CardContent className="space-y-3 p-4"><h2 className="font-semibold">원고 자동 생성</h2><Badge variant="outline">{worker?worker.generation.enabled?"매일 오전 9시 (KST)":"자동 생성 꺼짐":"상태 미확인"}</Badge><div className="text-sm">{worker?generationLabels[worker.generation.state]??worker.generation.state:"-"}</div><p className="text-xs text-muted-foreground">최근 실행: {fmt(worker?.generation.lastAttempt)} · 관리자 확인 후 발행</p>{missing&&<p className="text-xs text-amber-600">오늘 생성된 원고가 없습니다. 자동 생성 상태를 확인하세요.</p>}</CardContent></Card>
+      <Card className="rounded-2xl"><CardContent className="space-y-3 p-4"><h2 className="font-semibold">원고 자동 생성</h2><Badge variant="outline">{worker?worker.generation.enabled?"매일 오전 9시 (KST)":"자동 생성 꺼짐":"상태 미확인"}</Badge><div className="text-sm">{worker?generationLabels[worker.generation.state]??worker.generation.state:"-"}</div><p className="text-xs text-muted-foreground">최근 실행: {fmt(worker?.generation.lastAttempt)} · 관리자 확인 후 발행</p><Button size="sm" disabled={!ready} onClick={()=>{if(window.confirm("AI 원고 1건을 추가 생성할까요? 생성 비용이 발생할 수 있으며 자동 발행되지 않습니다."))void send({type:"generate"});}}><Sparkles className="mr-2 h-4 w-4"/>{worker?.maintenance==="generation"?"원고 생성 중...":"지금 원고 생성"}</Button><p className="text-xs text-muted-foreground">오전 9시 자동 생성과 별도로 원고 1건을 추가합니다.</p>{missing&&<p className="text-xs text-amber-600">오늘 생성된 원고가 없습니다. 자동 생성 상태를 확인하세요.</p>}</CardContent></Card>
     </div>
     {status.isError&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{status.error?.message} · Notion 목록은 독립적으로 조회됩니다.</div>}
     {error&&<div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}

@@ -1,7 +1,7 @@
 // One private child process inside edu-crm-api, not an HTTP server.
 // The parent has already authenticated the superhost and checked SaaS unlock.
 import { action, screen, snapshot, shutdown } from './publisher.js';
-import { startScheduler } from './scheduler.js';
+import { startScheduler, startManualGeneration } from './scheduler.js';
 if (typeof process.send !== 'function' || !process.connected || process.env.STUDIO_CLOUD !== '1') throw Error('Content Studio must start from CRM IPC');
 const reply = (data) => { if(process.connected) {try{process.send(data,()=>{});}catch{}} };
 let stopping=false;
@@ -13,6 +13,7 @@ process.on('message', async (request)=>{
   try{
     let result;
     if(operation==='status')result=snapshot(actor);
+    else if(operation==='action'&&body?.type==='generate'){startManualGeneration();result=snapshot(actor);}
     else if(operation==='action')result=await action(actor,body);
     else if(operation==='screen')result=await screen(actor,body);
     else throw Error('Unknown operation');
