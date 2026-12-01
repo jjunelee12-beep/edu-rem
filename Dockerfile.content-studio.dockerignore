@@ -1,0 +1,17 @@
+.git
+**/.git
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/.naver-private
+**/naver-profile
+**/studio-state
+**/uploads
+**/*.log
+**/coverage
+**/.vercel
+**/*.zip
+**/*.pem
+**/*.key

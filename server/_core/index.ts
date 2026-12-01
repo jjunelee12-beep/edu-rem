@@ -92,6 +92,7 @@ import { setLiveNotificationIO } from "./live-notifications";
 import { setSocketServer } from "./socket-status";
 import { startAutoBackupScheduler } from "./auto-backup-scheduler";
 import { startWelfareNewsScheduler } from "../social-welfare-news";
+import { startContentStudio } from "../contentStudio.service";
 import {
   readUserIdFromCookie,
 } from "./auth/session";
@@ -6110,7 +6111,8 @@ const ogPageUrl = "https://go.withone.kr/alpha";
   console.log(`Server running on port ${port}`);
   console.log("Exact CORS allowed origins:", exactAllowedOrigins);
 
-  startWelfareNewsScheduler();
+    startWelfareNewsScheduler();
+  startContentStudio();
 });
 }
 

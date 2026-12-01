@@ -1,0 +1,21 @@
+{
+  "name": "withwave-content-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "setup": "node src/index.js setup",
+    "status": "node src/index.js status",
+    "test": "node --test test/*.test.js",
+    "naver:login": "node --env-file=.env scripts/naver-login.js",
+    "naver:test": "node --env-file=.env scripts/naver-test.js",
+    "naver:draft": "node --env-file=.env scripts/naver-test.js --save"
+  },
+  "dependencies": {
+    "playwright": "^1.51.1",
+    "fast-xml-parser": "^5.11.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

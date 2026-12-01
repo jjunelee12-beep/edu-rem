@@ -1,0 +1,19 @@
+FROM node:24-bookworm
+WORKDIR /app
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+# Keep the existing CRM build and start scripts. Dev dependencies are needed by the Vite/esbuild build.
+COPY package.json package-lock.json ./
+RUN npm ci --include=dev
+COPY content-studio/package*.json ./content-studio/
+RUN cd content-studio && npm ci --include=dev && npx playwright install --with-deps chromium
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-cjk tini && rm -rf /var/lib/apt/lists/*
+COPY . .
+# Existing known public Vite variable. Declare any additional existing build-time VITE_* variables if used by the repository.
+ARG VITE_KAKAO_MAP_JS_KEY
+ARG VITE_API_BASE_URL
+ENV VITE_KAKAO_MAP_JS_KEY=${VITE_KAKAO_MAP_JS_KEY} VITE_API_BASE_URL=${VITE_API_BASE_URL}
+RUN npm run build && mkdir -p /app/uploads && chmod -R a+rX /ms-playwright
+USER root
+ENV NODE_ENV=production TZ=Asia/Seoul
+ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
+CMD ["npm", "start"]

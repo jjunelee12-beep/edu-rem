@@ -39,6 +39,7 @@ import SaasInquiriesPage from "@/pages/superhost/SaasInquiriesPage";
 import SubscriptionPaymentsPage from "@/pages/superhost/SubscriptionPaymentsPage";
 import SaasAnnouncementsPage from "@/pages/superhost/SaasAnnouncementsPage";
 import PracticeMasterSyncPage from "@/pages/superhost/PracticeMasterSyncPage";
+import ContentStudioPage from "@/pages/superhost/ContentStudioPage";
 import BillingRegisterPage from "@/pages/BillingRegisterPage";
 import MessengerPage from "@/pages/MessengerPage";
 import AttendancePage from "@/pages/AttendancePage";
@@ -487,6 +488,10 @@ function PrivateRouter() {
 
 <Route path="/superhost/practice-master-sync">
   <SuperhostRoute component={PracticeMasterSyncPage} />
+</Route>
+
+<Route path="/superhost/content-studio">
+  <SuperhostRoute component={ContentStudioPage} />
 </Route>
 
 <Route path="/saas/monitoring/:organizationId">

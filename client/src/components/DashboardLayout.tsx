@@ -131,6 +131,7 @@ const superhostMenuItems: MenuItem[] = [
  { icon: MessageSquare, label: "SaaS 문의 관리", path: "/superhost/saas-inquiries" },
  { icon: CreditCard, label: "SaaS 정산", path: "/superhost/subscription-payments" },
  { icon: Megaphone, label: "SaaS 공지 관리", path: "/superhost/announcements" },
+ { icon: Megaphone, label: "AI 콘텐츠 스튜디오", path: "/superhost/content-studio" },
  { icon: Database, label: "공용 실습 데이터", path: "/superhost/practice-master-sync" },
  { icon: Palette, label: "레이아웃 빌더", path: "/superhost/layout-builder" },
  { icon: Sparkles, label: "AI 정책 관리", path: "/superhost/ai-policy" },

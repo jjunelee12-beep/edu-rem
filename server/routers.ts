@@ -55,6 +55,7 @@ import { privateCertificateMasterRouter } from "./routes/privateCertificateMaste
 import { subjectCatalogRouter } from "./routes/subjectCatalog";
 import { FEATURE_FLAGS } from "./_core/featureFlags";
 import { saasRouter } from "./saas.router";
+import { contentStudioRouter } from "./contentStudio.router";
 import {
   uploadPrivateJsonObject,
   createPrivateDownloadUrl,
@@ -4009,6 +4010,7 @@ return {
   leadForm: publicLeadRouter,
   sms: smsRouter,
   saas: saasRouter,
+contentStudio: contentStudioRouter,
     gov24: gov24Router,
   volunteer: volunteerRouter,
 socialWelfareNews: router({
