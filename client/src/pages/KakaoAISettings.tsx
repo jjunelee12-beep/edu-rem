@@ -2324,13 +2324,7 @@ const staffRecommendationRows =
       <Save className="mr-2 h-4 w-4" />
     )}
 
-    담당자 페이지 저장
-  // 찾기
-  </Button>
-)}
-</div>
-
-// 교체
+        담당자 페이지 저장
   </Button>
 ) : null}
 </div>
