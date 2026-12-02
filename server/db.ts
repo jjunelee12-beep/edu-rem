@@ -30109,6 +30109,28 @@ export async function saveInitialStudentPlanDesign(input: {
       })),
     );
 
+    const placeholderSubjects = input.plannedSemesters.flatMap(
+      ({ plannedSubjectCount }, semesterIndex) => {
+        const semesterNo = semesterIndex + 1;
+
+        return Array.from({ length: plannedSubjectCount }, (_, subjectIndex) => ({
+          organizationId,
+          studentId,
+          semesterNo,
+          subjectName: `${semesterNo}학기 새 과목${subjectIndex + 1}`,
+          planCategory: "전공" as const,
+          planRequirementType: "전공선택" as const,
+          credits: 3,
+          sortOrder: subjectIndex,
+          settlementIncluded: true,
+        }));
+      },
+    );
+
+    if (placeholderSubjects.length > 0) {
+      await tx.insert(planSemesters).values(placeholderSubjects);
+    }
+
     if (input.hasPractice && input.practice) {
       const studentInfo = decryptStudentPersonalData(student);
       const clientName = String(studentInfo.clientName ?? "").trim();

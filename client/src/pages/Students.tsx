@@ -912,6 +912,80 @@ function InitialDesignSemesterTable({
   const subjectAllocationMatches =
     isSocialWorker || (hasValidTargetCount && remainingSubjects === 0);
 
+  function fillManualSemesterTable() {
+    if (!hasValidTargetCount) {
+      toast.error("앞으로 수강할 총 과목수를 입력해 주세요.");
+      return;
+    }
+
+    const first = rows[0];
+
+    if (
+      !first?.plannedMonth ||
+      !getAcademicSemesterOptions(first.plannedMonth).includes(first.semesterLabel)
+    ) {
+      toast.error("첫 학기의 예정 개강월과 학기 구분을 선택해 주세요.");
+      return;
+    }
+
+    // 이미 입력한 배정을 덮어쓰지 않는다.
+    if (rows.length !== 1 || first.subjectCount !== "") {
+      toast.error("이미 입력한 학기표가 있어요. 현재 표에서 과목수를 조정해 주세요.");
+      return;
+    }
+
+    const academicTerm = first.semesterLabel.match(/^(\d{4})년 ([12])학기$/);
+    if (!academicTerm) return;
+
+    let year = Number(academicTerm[1]);
+    let term = Number(academicTerm[2]);
+    let remaining = targetCount;
+    let allocatedThisYear = 0;
+    const generated: InitialDesignSemester[] = [];
+
+    while (remaining > 0 && generated.length < 20) {
+      const count = Math.min(8, 14 - allocatedThisYear, remaining);
+      const semesterLabel = `${year}년 ${term}학기`;
+
+      // 첫 학기의 입력값은 유지하고, 이후 학기는 인정 학기 시작월을 제안한다.
+      const plannedMonth =
+        generated.length === 0
+          ? first.plannedMonth
+          : term === 1
+            ? `${year - 1}-11`
+            : `${year}-05`;
+
+      const row =
+        generated.length === 0
+          ? first
+          : makeInitialDesignSemester(nextKey.current++, plannedMonth);
+
+      generated.push({
+        ...row,
+        semesterLabel,
+        subjectCount: String(count),
+      });
+
+      remaining -= count;
+      allocatedThisYear += count;
+
+      if (term === 1) {
+        term = 2;
+      } else {
+        year += 1;
+        term = 1;
+        allocatedThisYear = 0;
+      }
+    }
+
+    if (remaining > 0) {
+      toast.error("현재 학기표에 전부 배정할 수 없습니다. 총 과목수를 확인해 주세요.");
+      return;
+    }
+
+    setRows(generated);
+  }
+
   const totalTuition = rows.reduce(
     (sum, row) => sum + Number(row.tuition),
     0,
@@ -1165,18 +1239,32 @@ function InitialDesignSemesterTable({
         <>
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-medium">예정 학기표</h3>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={rows.length >= 20}
-          onClick={() => {
-            const row = makeInitialDesignSemester(nextKey.current++);
-            setRows((current) => [...current, row]);
-          }}
-        >
-          + 학기 추가
-        </Button>
+                <div className="flex flex-wrap items-center gap-2">
+          {!isSocialWorker && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={rows.length !== 1 || rows[0]?.subjectCount !== ""}
+              onClick={fillManualSemesterTable}
+            >
+              학기표 자동 배정
+            </Button>
+          )}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={rows.length >= 20}
+            onClick={() => {
+              const row = makeInitialDesignSemester(nextKey.current++);
+              setRows((current) => [...current, row]);
+            }}
+          >
+            + 학기 추가
+          </Button>
+        </div>
       </div>
 
       {isError && (

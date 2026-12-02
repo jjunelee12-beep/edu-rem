@@ -2140,21 +2140,32 @@ const semesterLabelOptions = useMemo(() => {
     return new Map(sortedSemesters.map((sem: any) => [Number(sem.semesterOrder), sem]));
   }, [sortedSemesters]);
 
-  const groupedPlanSemesters = useMemo(() => {
+    const groupedPlanSemesters = useMemo(() => {
     const map = new Map<number, any[]>();
-    (planSemesterList || []).forEach((row: any) => {
-      const no = Number(row.semesterNo || 1);
-      if (!map.has(no)) map.set(no, []);
-      map.get(no)!.push(row);
-    });
+
+    for (const semester of sortedSemesters) {
+      const semesterNo = Number(semester.semesterOrder);
+      if (Number.isInteger(semesterNo) && semesterNo > 0) {
+        map.set(semesterNo, []);
+      }
+    }
+
+    for (const row of planSemesterList ?? []) {
+      const semesterNo = Number(row.semesterNo || 1);
+      const rows = map.get(semesterNo) ?? [];
+      rows.push(row);
+      map.set(semesterNo, rows);
+    }
 
     return Array.from(map.entries())
-      .sort((a, b) => a[0] - b[0])
+      .sort(([left], [right]) => left - right)
       .map(([semesterNo, rows]) => ({
         semesterNo,
-        rows: rows.sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0)),
+        rows: rows.sort(
+          (left, right) => Number(left.sortOrder || 0) - Number(right.sortOrder || 0),
+        ),
       }));
-  }, [planSemesterList]);
+  }, [planSemesterList, sortedSemesters]);
 
 const planAnnualSubjectWarnings = useMemo(() => {
   const yearMap: Record<string, Record<string, number>> = {};
