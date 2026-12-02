@@ -358,6 +358,20 @@ async function showQrLogin() {
             timeout: 5000
         });
 
+const createQr = page.getByRole('button', {
+    name: 'QR 코드 만들기',
+    exact: true,
+});
+
+const mustCreateQr = await createQr
+    .waitFor({ state: 'visible', timeout: 3000 })
+    .then(() => true, () => false);
+
+if (mustCreateQr) {
+    if (await createQr.count() !== 1) return false;
+    await createQr.click({ timeout: 5000 });
+}
+
         return true;
 
     } catch {
