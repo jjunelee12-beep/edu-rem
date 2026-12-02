@@ -719,6 +719,10 @@ const featureFilteredHostMenuItems = hostMenuItems.filter((item) => {
     return organizationFeatures?.allowPrivateCertificate === true;
   }
 
+if (item.path === "/company-homepage") {
+  return organizationFeatures?.allowCompanyHomepage === true;
+}
+
   if (item.path === "/kakao-ai") {
     return organizationFeatures?.allowKakaoAi === true;
   }

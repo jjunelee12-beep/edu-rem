@@ -12541,7 +12541,7 @@ organizationFeatures: protectedProcedure.query(async ({ ctx }) => {
     ...features,
     allowSms: isSmsAllowedForOrganization(organizationId),
     allowAcademicPortal: db.hasAcademicPortalAccess(organizationId),
-    allowCompanyHomepage: hasCompanyHomepageAccess(organizationId),
+    allowCompanyHomepage: features.allowCompanyHomepage,
     allowKakaoAi:
       organizationId === WITHONE_ORGANIZATION_ID &&
       features.allowKakaoAi === true,
