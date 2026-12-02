@@ -16,6 +16,7 @@ import {
 } from "../db";
 import { sendBulkSms } from "./sms.sender";
 import { getOrganizationLimitStatus } from "../saasdb";
+import { TRPCError } from "@trpc/server";
 
 function normalizePhone(phone: string | null | undefined) {
   return String(phone || "").replace(/\D/g, "");
@@ -57,6 +58,34 @@ function courseMatches(courseValue: unknown, keywordValue: string) {
 
   return course.includes(keyword);
 }
+
+export function isSmsAllowedForOrganization(organizationId: number): boolean {
+  if (!Number.isSafeInteger(organizationId) || organizationId <= 0) {
+    return false;
+  }
+
+  const approvedOrganizationIds = (
+    process.env.SMS_ENABLED_ORGANIZATION_IDS ?? ""
+  )
+    .split(",")
+    .map((value) => Number(value.trim()))
+    .filter((id) => Number.isSafeInteger(id) && id > 0);
+
+  return organizationId === 1 || approvedOrganizationIds.includes(organizationId);
+}
+
+const smsHostProcedure = hostProcedure.use(({ ctx, next }) => {
+  const organizationId = Number(ctx.user.organizationId ?? 0);
+
+  if (!isSmsAllowedForOrganization(organizationId)) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "현재 회사는 문자발송 기능을 사용할 수 없습니다.",
+    });
+  }
+
+  return next();
+});
 
 export const smsRouter = router({
   
@@ -380,7 +409,7 @@ optOutRelease: hostProcedure
   /**
    * 실제 문자 발송
    */
-  send: hostProcedure
+  send: smsHostProcedure
     .input(
       z.object({
         phones: z.array(z.string()).min(1),
@@ -455,7 +484,7 @@ if (Number(result.fail || 0) === 0) {
   /**
    * 테스트 문자 발송
    */
-  testSend: hostProcedure
+  testSend: smsHostProcedure
     .input(
       z.object({
         phone: z.string().min(10),

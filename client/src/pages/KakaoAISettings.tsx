@@ -1423,8 +1423,18 @@ if (
   };
 }
 
-export default function KakaoAISettings() {
+export function CompanyHomepageSettings() {
+  return <KakaoAISettings mode="companyHomepage" />;
+}
+
+export default function KakaoAISettings({
+  mode = "kakaoAi",
+}: {
+  mode?: "kakaoAi" | "companyHomepage";
+} = {}) {
   const utils = trpc.useUtils();
+  const isCompanyHomepage = mode === "companyHomepage";
+  const pageTitle = isCompanyHomepage ? "회사 홈페이지" : "카카오 AI";
 
   const [form, setForm] =
     useState<KakaoAiSettingsForm>(
@@ -1448,7 +1458,7 @@ const [
   setActiveManagementTab,
 ] = useState<
   "aiSettings" | "staffRecommendation"
->("aiSettings");
+>(isCompanyHomepage ? "staffRecommendation" : "aiSettings");
 
 const [
   staffTeamPageForm,
@@ -1478,21 +1488,17 @@ const [
     setGeneratedWebhookUrl,
   ] = useState("");
 
-  const settingsQuery =
-    trpc.kakaoAi.settings.get.useQuery(
-      undefined,
-      {
-        refetchOnWindowFocus: false,
-      }
-    );
+    const settingsQuery = trpc.kakaoAi.settings.get.useQuery(undefined, {
+    enabled: !isCompanyHomepage,
+    refetchOnWindowFocus: false,
+  });
 
-const staffTeamPageQuery =
-  trpc.staffProfile.teamPage.get.useQuery(
-    undefined,
-    {
-      refetchOnWindowFocus: false,
-    }
-  );
+  const staffTeamPageQuery = trpc.staffProfile.teamPage.get.useQuery(undefined, {
+    enabled: isCompanyHomepage,
+    refetchOnWindowFocus: false,
+  });
+
+  const pageQuery = isCompanyHomepage ? staffTeamPageQuery : settingsQuery;
 
 const staffRecommendationManagementQuery =
   trpc.staffProfile.management.list.useQuery(
@@ -1545,8 +1551,10 @@ const staffTeamPageUpdateMutation =
 const staffRecommendationUpdateMutation =
   trpc.staffProfile.management.update.useMutation({
     onSuccess: async () => {
-      toast.success(
-        "담당자 추천 설정을 변경했습니다."
+            toast.success(
+        isCompanyHomepage
+          ? "홈페이지 담당자 공개 설정을 저장했습니다."
+          : "담당자 추천 설정을 변경했습니다."
       );
 
       await utils.staffProfile.management.list.invalidate();
@@ -2271,14 +2279,15 @@ const staffRecommendationRows =
           <div className="flex items-center gap-2">
             <MessageCircle className="h-6 w-6" />
 
-            <h1 className="text-2xl font-bold tracking-tight">
-              카카오 AI
+                        <h1 className="text-2xl font-bold tracking-tight">
+              {pageTitle}
             </h1>
           </div>
 
           <p className="mt-2 text-sm text-muted-foreground">
-            카카오톡 고객 상담에 사용할
-            회사별 AI 운영 정책을 설정합니다.
+            {isCompanyHomepage
+              ? "회사 홈페이지와 공개할 담당자 소개를 관리합니다."
+              : "카카오톡 고객 상담에 사용할 회사별 AI 운영 정책을 설정합니다."}
           </p>
         </div>
 
@@ -2299,7 +2308,7 @@ const staffRecommendationRows =
 
     설정 저장
   </Button>
-) : (
+) : isCompanyHomepage ? (
   <Button
     type="button"
     onClick={
@@ -2316,12 +2325,18 @@ const staffRecommendationRows =
     )}
 
     담당자 페이지 저장
+  // 찾기
   </Button>
 )}
 </div>
 
+// 교체
+  </Button>
+) : null}
+</div>
+
 {/* 카카오 AI 관리 탭 */}
-<div className="flex flex-wrap items-center gap-2">
+<div hidden={isCompanyHomepage} className={isCompanyHomepage ? "hidden" : "flex flex-wrap items-center gap-2"}>
   <Button
     type="button"
     variant={
@@ -3292,7 +3307,8 @@ const staffRecommendationRows =
       : "hidden"
   }
 >
-  {/* 회사 담당자 소개 페이지 */}
+    {/* 회사 담당자 소개 페이지 */}
+  {isCompanyHomepage && (
   <Card>
     <CardHeader>
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -3621,7 +3637,7 @@ const staffRecommendationRows =
       </div>
     </CardContent>
   </Card>
-
+  )}
  {/* 추천 담당자 관리 */}
 <Card>
   <CardHeader>
@@ -3629,13 +3645,13 @@ const staffRecommendationRows =
       <div>
         <CardTitle className="flex items-center gap-2">
           <UserRoundSearch className="h-5 w-5" />
-          추천 담당자 관리
+          {isCompanyHomepage ? "홈페이지 담당자 노출 관리" : "추천 담당자 관리"}
         </CardTitle>
 
-        <CardDescription className="mt-2">
-          회사 소속 담당자의 AI 추천 여부,
-          회사 소개페이지 노출 및 추천 우선도를
-          관리합니다.
+                <CardDescription className="mt-2">
+          {isCompanyHomepage
+            ? "회사 홈페이지에 공개할 담당자를 관리합니다."
+            : "담당자의 카카오 AI 추천 여부와 우선도를 관리합니다."}
         </CardDescription>
       </div>
 
@@ -3859,7 +3875,7 @@ const staffRecommendationRows =
 
                   {/* 관리 설정 */}
                   <div className="grid shrink-0 gap-4 sm:grid-cols-2 xl:grid-cols-[170px_170px_170px]">
-                    <div className="rounded-xl border bg-muted/20 p-3">
+                    <div className={isCompanyHomepage ? "hidden" : "rounded-xl border bg-muted/20 p-3"}>
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="text-sm font-medium">
@@ -3893,7 +3909,7 @@ const staffRecommendationRows =
                       </div>
                     </div>
 
-                    <div className="rounded-xl border bg-muted/20 p-3">
+                    <div className={isCompanyHomepage ? "rounded-xl border bg-muted/20 p-3" : "hidden"}>
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="text-sm font-medium">
@@ -3927,7 +3943,7 @@ const staffRecommendationRows =
                       </div>
                     </div>
 
-                    <div className="rounded-xl border bg-muted/20 p-3">
+                    <div className={isCompanyHomepage ? "hidden" : "rounded-xl border bg-muted/20 p-3"}>
                       <Label className="text-sm font-medium">
                         추천 우선도
                       </Label>
@@ -3981,8 +3997,8 @@ const staffRecommendationRows =
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-                  <div className="text-xs text-muted-foreground">
-                    추천 우선도:
+                  <div className={isCompanyHomepage ? "hidden" : "text-xs text-muted-foreground"}>
+  추천 우선도:
                     <span className="ml-1 font-medium text-foreground">
                       {getRecommendationPriorityLabel(
                         priority

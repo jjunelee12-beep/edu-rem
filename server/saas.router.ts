@@ -560,7 +560,107 @@ const practiceMasterEducationCenterUploadRowSchema =
       .nullable(),
   });
 
+const PUBLIC_CRM_PLANS = {
+  starter: { label: "STARTER", maxStaff: 3, monthlyAmount: 39_000 },
+  business: { label: "BUSINESS", maxStaff: 10, monthlyAmount: 99_000 },
+  enterprise: { label: "ENTERPRISE", maxStaff: 30, monthlyAmount: 199_000 },
+  max: { label: "MAX", maxStaff: null, monthlyAmount: null },
+} as const;
+
+const PUBLIC_CRM_PACKAGES = {
+  none: {
+    label: "기본 CRM만",
+    features: [],
+    monthlyByPlan: { starter: 0, business: 0, enterprise: 0, max: null },
+  },
+  operations: {
+    label: "운영 패키지",
+    features: ["실습배정지원센터", "민간자격증", "문자발송"],
+    monthlyByPlan: {
+      starter: 69_000,
+      business: 89_000,
+      enterprise: 119_000,
+      max: null,
+    },
+  },
+  company: {
+    label: "회사 패키지",
+    features: [
+      "실습배정지원센터",
+      "민간자격증",
+      "문자발송",
+      "회사 홈페이지",
+      "학사관리시스템",
+    ],
+    monthlyByPlan: {
+      starter: 149_000,
+      business: 169_000,
+      enterprise: 199_000,
+      max: null,
+    },
+  },
+} as const;
+
 export const saasRouter = router({
+
+  getPublicPackageOptions: publicProcedure.query(() => ({
+    plans: PUBLIC_CRM_PLANS,
+    packages: PUBLIC_CRM_PACKAGES,
+  })),
+
+  submitPackageInquiry: publicProcedure
+    .input(
+      z.object({
+        plan: z.enum(["starter", "business", "enterprise", "max"]),
+        package: z.enum(["none", "operations", "company"]),
+        companyName: z.string().trim().min(1).max(150),
+        clientName: z.string().trim().min(1).max(100),
+        phone: z.string()
+          .trim()
+          .max(30)
+          .transform((value) => value.replace(/\D/g, ""))
+          .pipe(z.string().regex(/^01\d{8,9}$/, "휴대전화번호를 확인해 주세요.")),
+        message: z.string().trim().max(1000).optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const plan = PUBLIC_CRM_PLANS[input.plan];
+      const selectedPackage = PUBLIC_CRM_PACKAGES[input.package];
+      const packageAmount = selectedPackage.monthlyByPlan[input.plan];
+
+      const monthlyAmount =
+        plan.monthlyAmount === null || packageAmount === null
+          ? null
+          : plan.monthlyAmount + packageAmount;
+
+      const quoteMessage = [
+        `[EduCanvas 패키지 도입 신청]`,
+        `CRM 플랜: ${plan.label}`,
+        `직원 계정: ${plan.maxStaff === null ? "협의" : `최대 ${plan.maxStaff}개`}`,
+        `선택 패키지: ${selectedPackage.label}`,
+        `추가 기능: ${selectedPackage.features.join(", ") || "없음"}`,
+        `신청 시 예상 월 요금: ${
+          monthlyAmount === null
+            ? "별도 협의"
+            : `${monthlyAmount.toLocaleString("ko-KR")}원`
+        }`,
+        ...(input.message ? [`고객 요청사항: ${input.message}`] : []),
+      ].join("\n");
+
+      const inquiry = await createSaasInquiry({
+        inquiryType: "pricing",
+        source: "saas-package",
+        clientName: input.clientName,
+        phone: input.phone,
+        companyName: input.companyName,
+        message: quoteMessage,
+      });
+
+      return {
+        ok: inquiry.ok,
+        monthlyAmount,
+      };
+    }),
 
 checkAdminUnlocked: protectedProcedure.query(async ({ ctx }) => {
   assertSuperhost(ctx);
@@ -970,6 +1070,10 @@ allowMessenger: z.boolean().optional(),
 allowPracticeCenter: z.boolean().optional(),
 allowSettlementReport: z.boolean().optional(),
 allowPrivateCertificate: z.boolean().optional(),
+allowSms: z.boolean().optional(),
+allowAcademicPortal: z.boolean().optional(),
+allowCompanyHomepage: z.boolean().optional(),
+allowBlogAutomation: z.boolean().optional(),
 allowAiAssistant: z.boolean().optional(),
 allowKakaoAi: z.boolean().optional(),
 memo: z.string().optional().nullable(),
@@ -1118,9 +1222,14 @@ allowMessenger: z.boolean().optional(),
 allowPracticeCenter: z.boolean().optional(),
 allowSettlementReport: z.boolean().optional(),
 allowPrivateCertificate: z.boolean().optional(),
+allowSms: z.boolean().optional(),
+allowAcademicPortal: z.boolean().optional(),
+allowCompanyHomepage: z.boolean().optional(),
+allowBlogAutomation: z.boolean().optional(),
 allowAiAssistant: z.boolean().optional(),
 allowKakaoAi: z.boolean().optional(),
 memo: z.string().optional().nullable(),
+monthlyBillingAmount: z.number().int().min(0).max(2_147_483_647).optional(),
 billingAmount: z.number().optional(),
 nextBillingAmount: z.number().optional().nullable(),
 customPlanName: z.string().optional().nullable(),
@@ -1137,8 +1246,16 @@ const normalizedSlug =
     ? undefined
     : assertValidOrganizationSlug(input.slug);
 
+const { monthlyBillingAmount, ...organizationChanges } = input;
+
 return updateOrganization({
-  ...input,
+  ...organizationChanges,
+  ...(monthlyBillingAmount === undefined
+    ? {}
+    : {
+        billingAmount: monthlyBillingAmount,
+        nextBillingAmount: monthlyBillingAmount,
+      }),
   slug: normalizedSlug,
   updatedBy: Number(ctx.user.id),
 isBillingExempt: input.isBillingExempt,

@@ -695,6 +695,9 @@ setTrialExpiresAt(null);
   const portal =
     portalInfoQuery.data;
 
+  const showTeamPage = portal.teamPageAvailable === true;
+  const showWelfareCenter = portal.slug === "with-one";
+
   const primaryColor =
     String(
       portal.primaryColor ||
@@ -1258,6 +1261,7 @@ const practicePrerequisite =
                 {activeTab ===
         "home" ? (
           <PortalHeader
+            showWelfareCenter={showWelfareCenter}
             portalName={
               portal.portalName
             }
@@ -1786,32 +1790,20 @@ onQualificationApplication={() =>
   <div className="absolute inset-0 bg-white/30" />
   <div className="absolute inset-x-0 bottom-0 h-[68%] bg-gradient-to-t from-white via-white/95 to-transparent" />
 
-  <div className="absolute left-4 top-4 z-20 sm:left-5 sm:top-5">
-    <button
-      type="button"
-      onClick={openTeamPage}
-      className="group flex h-10 items-center gap-1.5 rounded-xl border border-white/80 bg-white/90 px-3.5 text-[11px] font-extrabold text-slate-700 shadow-sm backdrop-blur-md transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 sm:h-11 sm:px-4 sm:text-[12px]"
-      aria-label="담당자 소개 페이지로 이동"
-    >
-      <UsersRound className="h-4 w-4 text-blue-600" />
-
-      <span>
-        담당자 소개
-      </span>
-
-      <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-    </button>
-  </div>
-
-<div className="absolute right-4 top-4 z-20">
-  <a
-    href="/employment-center"
-    className="flex h-10 items-center rounded-xl border border-blue-200 bg-white/95 px-4 text-[12px] font-extrabold text-blue-700 shadow-sm"
-  >
-    사회복지 통합지원센터
-    <ChevronRight className="ml-1 h-4 w-4" />
-  </a>
-</div>
+    {showTeamPage && (
+    <div className="absolute left-4 top-4 z-20 sm:left-5 sm:top-5">
+      <button
+        type="button"
+        onClick={openTeamPage}
+        className="group flex h-10 items-center gap-1.5 rounded-xl border border-white/80 bg-white/90 px-3.5 text-[11px] font-extrabold text-slate-700 shadow-sm backdrop-blur-md transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 sm:h-11 sm:px-4 sm:text-[12px]"
+        aria-label="담당자 소개 페이지로 이동"
+      >
+        <UsersRound className="h-4 w-4 text-blue-600" />
+        <span>담당자 소개</span>
+        <ChevronRight className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  )}
 
   <div className="relative z-10 flex min-h-screen flex-col px-5 pb-8 pt-12">
           <section className="mx-auto w-full max-w-[390px] text-center">
@@ -1842,13 +1834,13 @@ onQualificationApplication={() =>
               </div>
             )}
 
-            <div className="mt-5 text-sm font-bold text-slate-600">
-  학생일정포털
-</div>
+                        <div className="mt-5 text-sm font-bold text-slate-600">
+              등록회원 전용
+            </div>
 
             <h1 className="mt-1 text-[28px] font-extrabold tracking-[-0.03em] text-slate-950">
-  맘편한케어반 전용 학생일정포털
-</h1>
+              학생 안전 학생관리시스템
+            </h1>
 
             <p className="mx-auto mt-3 max-w-[330px] text-[15px] font-medium leading-6 text-slate-600">
               {portal.welcomeMessage ||
@@ -9873,12 +9865,11 @@ function PortalScreen({
 function PortalHeader({
   portalName,
   companyLogoUrl,
+  showWelfareCenter = false,
 }: {
-  portalName:
-    string | null;
-
-  companyLogoUrl:
-    string | null;
+  portalName: string | null;
+  companyLogoUrl: string | null;
+  showWelfareCenter?: boolean;
 }) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-100 bg-white/95 px-5 backdrop-blur">
@@ -9886,7 +9877,7 @@ function PortalHeader({
         {companyLogoUrl ? (
           <img
             src={companyLogoUrl}
-            alt=""
+            alt={portalName || "회사 로고"}
             className="h-10 w-10 rounded-xl object-contain"
           />
         ) : (
@@ -9895,12 +9886,21 @@ function PortalHeader({
 
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-extrabold tracking-[-0.01em] text-slate-950">
-  맘편한케어반 학생일정포털
+  학생 안전 학생관리시스템
 </div>
           <div className="mt-0.5 text-[12px] font-medium text-slate-400">
             등록회원 전용
           </div>
         </div>
+        {showWelfareCenter && (
+          <a
+            href="/employment-center"
+            className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-2 text-[10px] font-extrabold text-blue-700 sm:px-3 sm:text-xs"
+          >
+            사회복지 통합지원센터
+            <ChevronRight className="h-3.5 w-3.5" />
+          </a>
+        )}
       </div>
     </header>
   );

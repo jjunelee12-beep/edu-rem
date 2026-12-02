@@ -150,6 +150,14 @@ consultation: "사회복지사 2급 상담 신청",
   careerTest: "사회복지사 진로·성향 테스트",
 benefits: "자격증 활용백과",
 };
+const CERTIFICATE_CARD = {
+  key: "certificate" as const,
+  icon: CalendarDays,
+  title: "자격증 신청 예상일",
+  sub: "내 상황에 맞춰 확인",
+  tint: "bg-indigo-50 text-indigo-600",
+};
+
 const MAIN_CARDS = [
     {
     key: "practiceSupport" as Section,
@@ -193,13 +201,6 @@ const MAIN_CARDS = [
     sub: "나에게 맞는 봉사활동",
     tint: "bg-rose-50 text-rose-600",
   },
-    {
-    key: "certificate" as Section,
-    icon: CalendarDays,
-    title: "자격증 신청 예상일",
-    sub: "내 상황에 맞춰 확인",
-    tint: "bg-indigo-50 text-indigo-600",
-  },
 ];
 
 const STUDENT_CARDS = [
@@ -242,6 +243,7 @@ const STUDENT_CARDS = [
 
 const CARDS = [
   ...MAIN_CARDS,
+  CERTIFICATE_CARD,
   ...STUDENT_CARDS.filter(
     (card): card is typeof card & { key: Section } =>
       card.key !== "academic" &&
@@ -4123,6 +4125,10 @@ if (isConsultationEmbed) {
         title: "진로·성향 테스트",
         sub: "나에게 맞는 사회복지 분야 알아보기",
         tint: "bg-violet-100 text-violet-600",
+      },
+      {
+        ...CERTIFICATE_CARD,
+        href: "/employment-center?section=certificate",
       },
     ].map(item => (
       <a

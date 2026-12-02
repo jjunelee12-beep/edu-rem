@@ -199,6 +199,10 @@ allowMessenger: organizations.allowMessenger,
 allowPracticeCenter: organizations.allowPracticeCenter,
 allowSettlementReport: organizations.allowSettlementReport,
 allowPrivateCertificate: organizations.allowPrivateCertificate,
+allowSms: organizations.allowSms,
+allowAcademicPortal: organizations.allowAcademicPortal,
+allowCompanyHomepage: organizations.allowCompanyHomepage,
+allowBlogAutomation: organizations.allowBlogAutomation,
 allowAiAssistant: organizations.allowAiAssistant,
 allowKakaoAi: organizations.allowKakaoAi,
 
@@ -327,6 +331,10 @@ allowMessenger?: boolean;
 allowPracticeCenter?: boolean;
 allowSettlementReport?: boolean;
 allowPrivateCertificate?: boolean;
+allowSms?: boolean;
+allowAcademicPortal?: boolean;
+allowCompanyHomepage?: boolean;
+allowBlogAutomation?: boolean;
 allowAiAssistant?: boolean;
 allowKakaoAi?: boolean;
 maxSmsPerMonth?: number;
@@ -358,9 +366,13 @@ allowBackup: input.allowBackup ?? true,
 allowAutoBackup: input.allowAutoBackup ?? false,
 allowAuditLog: input.allowAuditLog ?? true,
 allowMessenger: input.allowMessenger ?? true,
-allowPracticeCenter: input.allowPracticeCenter ?? true,
+allowPracticeCenter: input.allowPracticeCenter ?? false,
 allowSettlementReport: input.allowSettlementReport ?? true,
-allowPrivateCertificate: input.allowPrivateCertificate ?? true,
+allowPrivateCertificate: input.allowPrivateCertificate ?? false,
+allowSms: input.allowSms ?? false,
+allowAcademicPortal: input.allowAcademicPortal ?? false,
+allowCompanyHomepage: input.allowCompanyHomepage ?? false,
+allowBlogAutomation: input.allowBlogAutomation ?? false,
 allowAiAssistant: input.allowAiAssistant ?? false,
 allowKakaoAi: input.allowKakaoAi ?? false,
     memo: input.memo?.trim() || null,
@@ -395,6 +407,10 @@ allowMessenger?: boolean;
 allowPracticeCenter?: boolean;
 allowSettlementReport?: boolean;
 allowPrivateCertificate?: boolean;
+allowSms?: boolean;
+allowAcademicPortal?: boolean;
+allowCompanyHomepage?: boolean;
+allowBlogAutomation?: boolean;
 allowAiAssistant?: boolean;
 allowKakaoAi?: boolean;
 maxSmsPerMonth?: number;
@@ -443,6 +459,10 @@ allowMessenger: input.allowMessenger,
 allowPracticeCenter: input.allowPracticeCenter,
 allowSettlementReport: input.allowSettlementReport,
 allowPrivateCertificate: input.allowPrivateCertificate,
+allowSms: input.allowSms,
+allowAcademicPortal: input.allowAcademicPortal,
+allowCompanyHomepage: input.allowCompanyHomepage,
+allowBlogAutomation: input.allowBlogAutomation,
 allowAiAssistant: input.allowAiAssistant,
 allowKakaoAi: input.allowKakaoAi,
       memo:
@@ -744,6 +764,10 @@ export async function getOrganizationFeatureFlags(
   allowPracticeCenter: Boolean(org.allowPracticeCenter),
   allowSettlementReport: Boolean(org.allowSettlementReport),
   allowPrivateCertificate: Boolean(org.allowPrivateCertificate),
+allowSms: Boolean(org.allowSms),
+allowAcademicPortal: Boolean(org.allowAcademicPortal),
+allowCompanyHomepage: Boolean(org.allowCompanyHomepage),
+allowBlogAutomation: Boolean(org.allowBlogAutomation),
   allowAiAssistant: Boolean(org.allowAiAssistant),
   allowKakaoAi: Boolean(org.allowKakaoAi),
 
@@ -1039,9 +1063,9 @@ export async function createTenantSignup(input: {
     allowBackup: true,
     allowAuditLog: true,
     allowMessenger: true,
-    allowPracticeCenter: true,
+    allowPracticeCenter: false,
     allowSettlementReport: true,
-    allowPrivateCertificate: true,
+    allowPrivateCertificate: false,
 allowAiAssistant: false,
 allowKakaoAi: false,
     memo: "자동가입 trial",

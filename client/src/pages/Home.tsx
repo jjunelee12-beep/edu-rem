@@ -67,6 +67,16 @@ function SectionTitle({
 export default function Home() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
+  const { data: organizationFeatures } = trpc.organizationFeatures.useQuery(
+    undefined,
+    {
+      enabled: Boolean(user) && user?.role !== "superhost",
+      retry: false,
+    },
+  );
+
+  const canUseCompanyHomepage =
+    organizationFeatures?.allowCompanyHomepage === true;
 const organizationSlug =
   (user as any)?.organizationSlug ||
   (user as any)?.organization?.slug ||
@@ -566,29 +576,29 @@ const { data: attendanceRows = [] } = trpc.attendance.list.useQuery(undefined, {
                     </p>
                   </button>
 
-                  <button
-  type="button"
-  onClick={() =>
-    setLocation(
-      withOrgPath("/staff-profile")
-    )
-  }
-  className="rounded-2xl bg-slate-50 p-4 text-center transition hover:bg-slate-100"
->
-  <div className="flex items-center justify-center">
-    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-[inset_0_0_0_1px_rgba(15,23,42,0.06)]">
-      <UserCheck className="h-5 w-5 text-slate-900" />
-    </div>
-  </div>
+                                    <button
+                    type="button"
+                    onClick={() =>
+                      setLocation(
+                        withOrgPath(canUseCompanyHomepage ? "/staff-profile" : "/my"),
+                      )
+                    }
+                    className="rounded-2xl bg-slate-50 p-4 text-center transition hover:bg-slate-100"
+                  >
+                    <div className="flex items-center justify-center">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-[inset_0_0_0_1px_rgba(15,23,42,0.06)]">
+                        <UserCheck className="h-5 w-5 text-slate-900" />
+                      </div>
+                    </div>
 
-  <p className="mt-3 text-xs text-slate-500">
-    AI 상담사 프로필
-  </p>
+                    <p className="mt-3 text-xs text-slate-500">
+                      {canUseCompanyHomepage ? "담당자 소개" : "마이페이지"}
+                    </p>
 
-  <p className="mt-1 text-sm font-semibold text-slate-900">
-    수정
-  </p>
-</button>
+                    <p className="mt-1 text-sm font-semibold text-slate-900">
+                      {canUseCompanyHomepage ? "설정" : "열기"}
+                    </p>
+                  </button>
                 </div>
               </CardContent>
             </Card>

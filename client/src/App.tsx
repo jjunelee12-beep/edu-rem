@@ -84,7 +84,9 @@ import ApprovalPreviewPage from "./pages/ApprovalPreviewPage";
 import ApprovalHistoryDetailPage from "./pages/ApprovalHistoryDetailPage";
 import PrivateCertificateMasterPage from "./pages/PrivateCertificateMasterPage";
 import SubjectCatalogMasterPage from "./pages/SubjectCatalogMasterPage";
-import KakaoAISettings from "./pages/KakaoAISettings";
+import KakaoAISettings, {
+  CompanyHomepageSettings,
+} from "./pages/KakaoAISettings";
 import KakaoAiStaffAuthPage from "@/pages/KakaoAiStaffAuthPage";
 
 // ✅ 추가
@@ -165,7 +167,9 @@ function FeatureGate({
   | "allowSettlementReport"
   | "allowPrivateCertificate"
   | "allowPracticeCenter"
-  | "allowKakaoAi";
+    | "allowKakaoAi"
+    | "allowSms"
+  | "allowAcademicPortal";
   children: React.ReactNode;
 }) {
   const { data: features, isLoading } =
@@ -173,7 +177,11 @@ function FeatureGate({
 
   if (isLoading) return null;
 
-  if (features?.[feature] === false) {
+    if (
+        feature === "allowSms" || feature === "allowAcademicPortal"
+      ? features?.[feature] !== true
+      : features?.[feature] === false
+  ) {
     return <Redirect to="/" />;
   }
 
@@ -359,9 +367,11 @@ function PrivateRouter() {
 
     <TenantPathGuard>
       {isHostPortalCommunityPage ? (
-        <HostOnly>
-          <HostPortalCommunityPage />
-        </HostOnly>
+                <FeatureGate feature="allowAcademicPortal">
+          <HostOnly>
+            <HostPortalCommunityPage />
+          </HostOnly>
+        </FeatureGate>
       ) : (
         <DashboardLayout>
           <Switch>
@@ -511,7 +521,16 @@ function PrivateRouter() {
       <Route path="/:organizationSlug/overview" component={OverviewDashboard} />
       <Route path="/:organizationSlug/consultations" component={Consultations} />
       <Route path="/:organizationSlug/semesters" component={SemesterList} />
-      <Route path="/:organizationSlug/sms" component={SmsSender} />
+      <Route
+  path="/:organizationSlug/sms"
+  component={() => (
+    <FeatureGate feature="allowSms">
+      <HostOnly>
+        <SmsSender />
+      </HostOnly>
+    </FeatureGate>
+  )}
+/>
       <Route path="/:organizationSlug/approvals" component={Approvals} />
 
 <Route
@@ -550,9 +569,11 @@ function PrivateRouter() {
 <Route
   path="/:organizationSlug/portal-management"
   component={() => (
-    <HostOnly>
-      <PortalManagementPage />
-    </HostOnly>
+        <FeatureGate feature="allowAcademicPortal">
+      <HostOnly>
+        <PortalManagementPage />
+      </HostOnly>
+    </FeatureGate>
   )}
 />
       <Route path="/:organizationSlug/job-support-center" component={JobSupportCenterPage} />
@@ -565,6 +586,14 @@ function PrivateRouter() {
         <KakaoAISettings />
       </HostOnly>
     </FeatureGate>
+  )}
+/>
+<Route
+  path="/:organizationSlug/company-homepage"
+  component={() => (
+    <HostOnly>
+      <CompanyHomepageSettings />
+    </HostOnly>
   )}
 />
 
@@ -647,6 +676,10 @@ function AppContent() {
     window.location.hostname === "www.welfareon.kr";
 
 useEffect(() => {
+    if (location.startsWith("/team/") || location.startsWith("/staff/")) {
+      return;
+    }
+
     if (isWelfareDomain) {
       const applySEO = (
         window as Window & {

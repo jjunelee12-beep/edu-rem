@@ -37,7 +37,7 @@ import {
   getWelfareNewsDetail,
 } from "./social-welfare-news";
 import bcrypt from "bcryptjs";
-import { smsRouter } from "./_core/sms.router";
+import { isSmsAllowedForOrganization, smsRouter } from "./_core/sms.router";
 import Tesseract from "tesseract.js";
 import OpenAI from "openai";
 import {
@@ -679,6 +679,20 @@ function assertExternalRequestEditable(params: {
 }
 
 const WITHONE_ORGANIZATION_ID = 1;
+
+function hasCompanyHomepageAccess(organizationId: number): boolean {
+  if (organizationId === WITHONE_ORGANIZATION_ID) return true;
+
+  const approvedOrganizationIds = (
+    process.env.COMPANY_HOMEPAGE_ORGANIZATION_IDS ?? ""
+  )
+    .split(",")
+    .map((value) => Number(value.trim()))
+    .filter((id) => Number.isSafeInteger(id) && id > 0);
+
+  return approvedOrganizationIds.includes(organizationId);
+}
+
 const WITHONE_ASSIGNEE_ID = 7;
 const WELFARE_PRACTICE_ASSIGNEE_ID = 13;
 
@@ -1187,7 +1201,8 @@ async function assertKakaoAiEnabled(
       normalizedOrganizationId
     );
 
-  if (
+    if (
+    normalizedOrganizationId !== WITHONE_ORGANIZATION_ID ||
     features.allowKakaoAi !== true
   ) {
     throwAppError(
@@ -4825,6 +4840,12 @@ const applicationDate =
               );
             }
 
+            const teamPageSettings = hasCompanyHomepageAccess(portal.organizationId)
+              ? await db.getStaffTeamPageSettings({
+                  organizationId: portal.organizationId,
+                })
+              : null;
+
             /**
              * organizationId는 내부 처리용이므로
              * 공개 bootstrap 응답에서는 제외한다.
@@ -4832,6 +4853,8 @@ const applicationDate =
             return {
               slug:
                 portal.slug,
+
+              teamPageAvailable: teamPageSettings?.enabled === true,
 
               portalName:
                 portal.portalName,
@@ -12191,6 +12214,14 @@ return {
                   ctx
                 );
 
+              if (!db.hasAcademicPortalAccess(organizationId)) {
+                throwAppError(
+                  ERROR_CODES.PERMISSION_DENIED,
+                  "현재 회사는 학사관리시스템을 사용할 수 없습니다.",
+                  403,
+                );
+              }
+
               const [
                 settings,
                 organization,
@@ -12315,6 +12346,14 @@ return {
                     ERROR_CODES.AUTH_REQUIRED,
                     "로그인이 필요합니다.",
                     401
+                  );
+                }
+
+                if (!db.hasAcademicPortalAccess(organizationId)) {
+                  throwAppError(
+                    ERROR_CODES.PERMISSION_DENIED,
+                    "현재 회사는 학사관리시스템을 사용할 수 없습니다.",
+                    403,
                   );
                 }
 
@@ -12496,7 +12535,17 @@ organizationFeatures: protectedProcedure.query(async ({ ctx }) => {
 );
   }
 
-  return getOrganizationFeatureFlags(organizationId);
+      const features = await getOrganizationFeatureFlags(organizationId);
+
+  return {
+    ...features,
+    allowSms: isSmsAllowedForOrganization(organizationId),
+    allowAcademicPortal: db.hasAcademicPortalAccess(organizationId),
+    allowCompanyHomepage: hasCompanyHomepageAccess(organizationId),
+    allowKakaoAi:
+      organizationId === WITHONE_ORGANIZATION_ID &&
+      features.allowKakaoAi === true,
+  };
 }),
 
 kakaoAi: router({
@@ -13442,6 +13491,13 @@ management: router({
             );
           }
 
+          if (
+            input.recommendationEnabled !== undefined ||
+            input.recommendationPriority !== undefined
+          ) {
+            await assertKakaoAiEnabled(organizationId);
+          }
+
           return db.updateStaffRecommendationManagement({
             organizationId,
 
@@ -13782,10 +13838,14 @@ isPreStudyConsultation:
           return null;
         }
 
-        const profiles =
-          await db.listPublicStaffProfiles({
-            organizationId,
-          });
+                        const hasAcademicPortalAccess = db.hasAcademicPortalAccess(organizationId);
+
+        const [profiles, portalSettings] = await Promise.all([
+          db.listPublicStaffProfiles({ organizationId }),
+          hasAcademicPortalAccess
+            ? db.getStudentPortalSettings({ organizationId })
+            : Promise.resolve(null),
+        ]);
 
         return {
           organization: {
@@ -13794,6 +13854,9 @@ isPreStudyConsultation:
 
             slug:
               publicBranding.slug,
+
+            academicPortalAvailable:
+              hasAcademicPortalAccess && portalSettings?.enabled === true,
           },
 
           branding: {
@@ -35892,17 +35955,13 @@ if (rest.studentLoginId !== undefined) {
           );
         }
 
-        if (input.practice) {
-          await assertOrganizationFeatureEnabled(
-            getCtxOrganizationId(ctx),
-            "allowPracticeCenter",
-            "현재 회사는 실습배정지원센터 기능을 사용할 수 없습니다.",
-          );
-        }
+               const organizationId = getCtxOrganizationId(ctx);
+        const features = await getOrganizationFeatureFlags(organizationId);
 
         return db.saveInitialStudentPlanDesign({
           ...input,
-          organizationId: getCtxOrganizationId(ctx),
+          organizationId,
+          createPracticeSupportRequest: features.allowPracticeCenter === true,
           actorId: Number(ctx.user.id),
           canManageStudents: isAdminOrHost(ctx.user),
           degreeSelection: !isSocialWorker && input.degreeApplication
@@ -35937,7 +35996,12 @@ if (rest.studentLoginId !== undefined) {
     const plan = await db.getPlan(input.studentId, {
       organizationId,
     });
-    return plan ?? null;
+        return plan
+      ? {
+          ...plan,
+          practiceAddress: db.readPlanPracticeAddress(plan.practiceAddress),
+        }
+      : null;
   }),
 
     upsert: protectedProcedure
@@ -35956,6 +36020,8 @@ if (rest.studentLoginId !== undefined) {
     hasPractice: z.boolean().optional(),
     practiceHours: z.number().optional(),
     practiceDate: z.string().optional(),
+    practiceSemesterLabel: z.string().trim().max(50).nullable().optional(),
+    practiceAddress: z.string().trim().max(500).nullable().optional(),
     practiceArranged: z.boolean().optional(),
     practiceStatus: z.enum([
   "미섭외",

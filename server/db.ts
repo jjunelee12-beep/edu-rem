@@ -882,6 +882,23 @@ function createStudentPortalRawToken(): string {
 }
 
 
+export function hasAcademicPortalAccess(organizationId: number): boolean {
+  if (!Number.isSafeInteger(organizationId) || organizationId <= 0) {
+    return false;
+  }
+
+  // 기존 CRM에서 위드원교육 회사 ID는 1
+  if (organizationId === 1) return true;
+
+  const approvedOrganizationIds = (
+    process.env.ACADEMIC_PORTAL_ORGANIZATION_IDS ?? ""
+  )
+    .split(",")
+    .map((value) => Number(value.trim()))
+    .filter((id) => Number.isSafeInteger(id) && id > 0);
+
+  return approvedOrganizationIds.includes(organizationId);
+}
 /**
  * 회사별 학생 포탈 설정 조회.
  *
@@ -1145,6 +1162,10 @@ export async function getPublicStudentPortalBySlug(
       organization.id
     );
 
+  if (!hasAcademicPortalAccess(organizationId)) {
+    return null;
+  }
+
   const portal =
     await getStudentPortalSettings({
       organizationId,
@@ -1177,7 +1198,7 @@ export async function getPublicStudentPortalBySlug(
     portalName:
       String(
         portal.portalName ||
-        `${organization.name} 업무포털`
+        `${organization.name} 학사관리시스템`
       ).trim(),
 
     welcomeMessage:
@@ -1663,6 +1684,10 @@ export async function getStudentPortalSessionByToken(
     requireOrganizationId(
       session.organizationId
     );
+
+  if (!hasAcademicPortalAccess(organizationId)) {
+    return null;
+  }
 
   const studentId =
     Number(
@@ -29827,6 +29852,10 @@ export async function updatePlanOnly(params: {
   return updated;
 }
 
+export function readPlanPracticeAddress(value: string | null | undefined) {
+  return value ? decryptPersonalData(value) : null;
+}
+
 export async function upsertPlan(data: InsertPlan) {
   const db = await getDb();
   if (!db) throwAppError(
@@ -29835,6 +29864,22 @@ export async function upsertPlan(data: InsertPlan) {
   500
 );
   validatePlanSummaryCounts(data);
+
+  const address = data.practiceAddress?.trim();
+
+  const values = {
+    ...data,
+    ...(data.hasPractice === false
+      ? {
+          practiceHours: null,
+          practiceDate: null,
+          practiceSemesterLabel: null,
+          practiceAddress: null,
+        }
+      : data.practiceAddress === undefined
+        ? {}
+        : { practiceAddress: address ? encryptPersonalData(address) : null }),
+  };
 
   const existing = await getPlan(data.studentId, {
   organizationId: requireOrganizationId((data as any).organizationId),
@@ -29845,7 +29890,7 @@ export async function upsertPlan(data: InsertPlan) {
 
   await db
     .update(plans)
-    .set(data)
+    .set(values)
     .where(
       and(
         eq(plans.studentId, data.studentId),
@@ -29855,7 +29900,7 @@ export async function upsertPlan(data: InsertPlan) {
 
   return existing.id;
 } else {
-    const result = await db.insert(plans).values(data);
+    const result = await db.insert(plans).values(values);
     return getInsertId(result);
   }
 }
@@ -29878,6 +29923,7 @@ export async function saveInitialStudentPlanDesign(input: {
       | "second_major_bachelor";
   };
   hasPractice: boolean;
+  createPracticeSupportRequest: boolean;
     practice?: {
     hours?: 120 | 160 | 240;
     date: string;
@@ -30093,6 +30139,10 @@ export async function saveInitialStudentPlanDesign(input: {
             hasPractice: input.hasPractice,
       practiceHours: input.practice?.hours,
       practiceDate: input.practice?.date,
+      practiceSemesterLabel: input.practice?.semesterLabel ?? null,
+      practiceAddress: input.practice?.address
+        ? encryptPersonalData(input.practice.address)
+        : null,
     });
 
     await tx.insert(semesters).values(
@@ -30131,7 +30181,7 @@ export async function saveInitialStudentPlanDesign(input: {
       await tx.insert(planSemesters).values(placeholderSubjects);
     }
 
-    if (input.hasPractice && input.practice) {
+    if (input.createPracticeSupportRequest && input.hasPractice && input.practice) {
       const studentInfo = decryptStudentPersonalData(student);
       const clientName = String(studentInfo.clientName ?? "").trim();
       const phone = String(studentInfo.phone ?? "").replace(/\D/g, "");

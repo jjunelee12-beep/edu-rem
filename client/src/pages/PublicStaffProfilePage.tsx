@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import {
+  useEffect,
   useState,
 } from "react";
 
@@ -196,6 +197,14 @@ const [
           false,
       }
     );
+
+  const titleCompanyName = String(publicData?.branding?.companyName ?? "").trim();
+
+  useEffect(() => {
+    document.title = titleCompanyName
+      ? `${titleCompanyName} | 담당자 프로필`
+      : "담당자 프로필";
+  }, [titleCompanyName]);
 
   if (isLoading) {
     return (

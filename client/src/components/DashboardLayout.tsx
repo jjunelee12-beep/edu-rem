@@ -107,7 +107,7 @@ const adminMenuItems: MenuItem[] = [
 ];
 
 const hostMenuItems: MenuItem[] = [
- { icon: PanelsTopLeft, label: "업무포털", path: "/portal-management" },
+  { icon: PanelsTopLeft, label: "학사관리시스템", path: "/portal-management" },
  { icon: Settings, label: "시스템 관리", path: "/system" },
  { icon: Calculator, label: "정산 리포트", path: "/settlement" },
  { icon: GraduationCap, label: "교육원 관리", path: "/education-institutions" },
@@ -122,6 +122,7 @@ const hostMenuItems: MenuItem[] = [
   path: "/private-certificate-master",
  },
  { icon: PhoneCall, label: "문자 발송", path: "/sms" },
+{ icon: PanelsTopLeft, label: "회사 홈페이지", path: "/company-homepage" },
 { icon: MessageSquare, label: "카카오 AI", path: "/kakao-ai" },
 ];
 
@@ -495,12 +496,7 @@ useEffect(() => {
  const isHost = user?.role === "host";
  const isSuperhost = user?.role === "superhost";
 
-const canUseAI =
-  (isStaff ||
-    isAdmin ||
-    isHost) &&
-  organizationFeatures?.allowAiAssistant ===
-    true;
+const canUseAI = false;
 
 useEffect(() => {
   if (!canUseAI && isAiOpen) {
@@ -686,18 +682,16 @@ const visibleStaffMenuItems =
   isSuperhost ? [] : isStaff || isAdmin || isHost ? staffMenuItems : [];
 
 const featureFilteredAdminMenuItems = adminMenuItems.filter((item) => {
-  if (!organizationFeatures) return true;
-
   if (item.path === "/settlement") {
-    return organizationFeatures.allowSettlementReport;
+    return organizationFeatures?.allowSettlementReport === true;
   }
 
   if (item.path === "/private-certificate-center") {
-    return organizationFeatures.allowPrivateCertificate;
+    return organizationFeatures?.allowPrivateCertificate === true;
   }
 
   if (item.path === "/practice-support-center") {
-    return organizationFeatures.allowPracticeCenter;
+    return organizationFeatures?.allowPracticeCenter === true;
   }
 
   return true;
@@ -715,14 +709,18 @@ const visibleAdminMenuItems =
     : [];
 
 const featureFilteredHostMenuItems = hostMenuItems.filter((item) => {
-  if (!organizationFeatures) return true;
-
+  if (item.path === "/portal-management") {
+    return organizationFeatures?.allowAcademicPortal === true;
+  }
+  if (item.path === "/sms") {
+    return organizationFeatures?.allowSms === true;
+  }
   if (item.path === "/private-certificate-master") {
-    return organizationFeatures.allowPrivateCertificate;
+    return organizationFeatures?.allowPrivateCertificate === true;
   }
 
   if (item.path === "/kakao-ai") {
-    return organizationFeatures.allowKakaoAi === true;
+    return organizationFeatures?.allowKakaoAi === true;
   }
 
   return true;

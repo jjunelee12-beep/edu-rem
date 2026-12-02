@@ -138,11 +138,16 @@ allowBackup: boolean("allowBackup").notNull().default(true),
 allowAutoBackup: boolean("allowAutoBackup").notNull().default(false),
 allowAuditLog: boolean("allowAuditLog").notNull().default(true),
 allowMessenger: boolean("allowMessenger").notNull().default(true),
-allowPracticeCenter: boolean("allowPracticeCenter").notNull().default(true),
+allowPracticeCenter: boolean("allowPracticeCenter").notNull().default(false),
 allowSettlementReport: boolean("allowSettlementReport").notNull().default(true),
 allowPrivateCertificate: boolean("allowPrivateCertificate")
   .notNull()
-  .default(true),
+  .default(false),
+
+allowSms: boolean("allowSms").notNull().default(false),
+allowAcademicPortal: boolean("allowAcademicPortal").notNull().default(false),
+allowCompanyHomepage: boolean("allowCompanyHomepage").notNull().default(false),
+allowBlogAutomation: boolean("allowBlogAutomation").notNull().default(false),
 
 allowAiAssistant: boolean("allowAiAssistant")
   .notNull()
@@ -3713,6 +3718,8 @@ organizationId: int("organizationId").notNull().default(1),
   hasPractice: boolean("hasPractice").default(false),
   practiceHours: int("practiceHours"),
   practiceDate: varchar("practiceDate", { length: 50 }),
+  practiceSemesterLabel: varchar("practiceSemesterLabel", { length: 50 }),
+  practiceAddress: text("practiceAddress"),
   practiceArranged: boolean("practiceArranged").default(false),
 
   practiceStatus: mysqlEnum("practiceStatus", ["미섭외", "섭외중", "섭외완료"])

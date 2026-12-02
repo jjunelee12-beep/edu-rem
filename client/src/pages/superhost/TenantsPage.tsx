@@ -58,9 +58,13 @@ allowBackup: true,
 allowAutoBackup: false,
 allowAuditLog: true,
 allowMessenger: true,
-allowPracticeCenter: true,
+allowPracticeCenter: false,
 allowSettlementReport: true,
-allowPrivateCertificate: true,
+allowPrivateCertificate: false,
+allowSms: false,
+allowAcademicPortal: false,
+allowCompanyHomepage: false,
+allowBlogAutomation: false,
 allowAiAssistant: false,
 allowKakaoAi: false,
 maxStorageMb: "1024",
@@ -103,16 +107,20 @@ allowBackup: true,
 allowAutoBackup: false,
 allowAuditLog: true,
 allowMessenger: true,
-allowPracticeCenter: true,
+allowPracticeCenter: false,
 allowSettlementReport: true,
-allowPrivateCertificate: true,
+allowPrivateCertificate: false,
+allowSms: false,
+allowAcademicPortal: false,
+allowCompanyHomepage: false,
+allowBlogAutomation: false,
 allowAiAssistant: false,
 allowKakaoAi: false,
 maxStorageMb: "1024",
   memo: "",
 customPlanName: "",
-billingAmount: "0",
-nextBillingAmount: "0",
+monthlyBillingAmount: "0",
+monthlyBillingAmountChanged: false,
 isBillingExempt: false,
 billingExemptReason: "",
 });
@@ -148,9 +156,13 @@ const organizationOnboardingStatusesQuery =
 allowAutoBackup: false,
 allowAuditLog: true,
 allowMessenger: true,
-allowPracticeCenter: true,
+allowPracticeCenter: false,
 allowSettlementReport: true,
-allowPrivateCertificate: true,
+allowPrivateCertificate: false,
+allowSms: false,
+allowAcademicPortal: false,
+allowCompanyHomepage: false,
+allowBlogAutomation: false,
 allowAiAssistant: false,
 allowKakaoAi: false,
 maxStorageMb: "1024",
@@ -411,6 +423,10 @@ allowMessenger: orgForm.allowMessenger,
 allowPracticeCenter: orgForm.allowPracticeCenter,
 allowSettlementReport: orgForm.allowSettlementReport,
 allowPrivateCertificate: orgForm.allowPrivateCertificate,
+allowSms: orgForm.allowSms,
+allowAcademicPortal: orgForm.allowAcademicPortal,
+allowCompanyHomepage: orgForm.allowCompanyHomepage,
+allowBlogAutomation: orgForm.allowBlogAutomation,
 allowAiAssistant: orgForm.allowAiAssistant,
 allowKakaoAi: orgForm.allowKakaoAi,
 maxStorageMb: Number(orgForm.maxStorageMb || 1024),
@@ -480,16 +496,20 @@ allowBackup: org.allowBackup ?? true,
 allowAutoBackup: org.allowAutoBackup ?? false,
 allowAuditLog: org.allowAuditLog ?? true,
 allowMessenger: org.allowMessenger ?? true,
-allowPracticeCenter: org.allowPracticeCenter ?? true,
+allowPracticeCenter: org.allowPracticeCenter ?? false,
 allowSettlementReport: org.allowSettlementReport ?? true,
-allowPrivateCertificate: org.allowPrivateCertificate ?? true,
+allowPrivateCertificate: org.allowPrivateCertificate ?? false,
+allowSms: org.allowSms ?? false,
+allowAcademicPortal: org.allowAcademicPortal ?? false,
+allowCompanyHomepage: org.allowCompanyHomepage ?? false,
+allowBlogAutomation: org.allowBlogAutomation ?? false,
 allowAiAssistant: org.allowAiAssistant ?? false,
 allowKakaoAi: org.allowKakaoAi ?? false,
 maxStorageMb: String(org.maxStorageMb ?? 1024),
     memo: org.memo || "",
 customPlanName: org.customPlanName || "",
-billingAmount: String(org.billingAmount ?? 0),
-nextBillingAmount: String(org.nextBillingAmount ?? 0),
+monthlyBillingAmount: String(org.nextBillingAmount ?? org.billingAmount ?? 0),
+monthlyBillingAmountChanged: false,
 isBillingExempt: Boolean(org.isBillingExempt),
 billingExemptReason: org.billingExemptReason || "",
   });
@@ -515,6 +535,19 @@ if (!/^[a-z0-9-]+$/.test(normalizedSlug)) {
   return;
 }
 
+  const amountText = editOrgForm.monthlyBillingAmount.trim();
+  const monthlyBillingAmount = Number(amountText);
+
+  if (
+    editOrgForm.monthlyBillingAmountChanged &&
+    (!/^\d+$/.test(amountText) ||
+      !Number.isSafeInteger(monthlyBillingAmount) ||
+      monthlyBillingAmount > 2_147_483_647)
+  ) {
+    toast.error("월 청구액을 0원 이상의 정수로 입력해 주세요.");
+    return;
+  }
+
   updateOrganizationMut.mutate({
     id: editingOrgId,
     name: editOrgForm.name.trim(),
@@ -534,13 +567,18 @@ allowMessenger: editOrgForm.allowMessenger,
 allowPracticeCenter: editOrgForm.allowPracticeCenter,
 allowSettlementReport: editOrgForm.allowSettlementReport,
 allowPrivateCertificate: editOrgForm.allowPrivateCertificate,
+allowSms: editOrgForm.allowSms,
+allowAcademicPortal: editOrgForm.allowAcademicPortal,
+allowCompanyHomepage: editOrgForm.allowCompanyHomepage,
+allowBlogAutomation: editOrgForm.allowBlogAutomation,
 allowAiAssistant: editOrgForm.allowAiAssistant,
 allowKakaoAi: editOrgForm.allowKakaoAi,
 maxStorageMb: Number(editOrgForm.maxStorageMb || 1024),
     memo: editOrgForm.memo.trim() || null,
 customPlanName: editOrgForm.customPlanName.trim() || null,
-billingAmount: Number(editOrgForm.billingAmount || 0),
-nextBillingAmount: Number(editOrgForm.nextBillingAmount || 0),
+monthlyBillingAmount: editOrgForm.monthlyBillingAmountChanged
+  ? monthlyBillingAmount
+  : undefined,
 isBillingExempt: editOrgForm.isBillingExempt,
 billingExemptReason: editOrgForm.billingExemptReason.trim() || null,
   });
@@ -1189,34 +1227,26 @@ const riskReasons = [
       />
     </div>
 
-    <div className="space-y-2">
-      <Label>기본 결제금액</Label>
+        <div className="space-y-2">
+      <Label htmlFor="tenant-monthly-billing-amount">월 청구액 (원)</Label>
       <Input
-        type="number"
-        value={editOrgForm.billingAmount}
-        onChange={(e) =>
-          setEditOrgForm((prev) => ({
-            ...prev,
-            billingAmount: e.target.value,
-          }))
-        }
-        placeholder="예: 99000"
+        id="tenant-monthly-billing-amount"
+        type="text"
+        inputMode="numeric"
+        value={editOrgForm.monthlyBillingAmount}
+        onChange={(event) => {
+          const value = event.target.value;
+          setEditOrgForm((previous) => ({
+            ...previous,
+            monthlyBillingAmount: value,
+            monthlyBillingAmountChanged: true,
+          }));
+        }}
+        placeholder="예: 170000"
       />
-    </div>
-
-    <div className="space-y-2">
-      <Label>다음 결제금액</Label>
-      <Input
-        type="number"
-        value={editOrgForm.nextBillingAmount}
-        onChange={(e) =>
-          setEditOrgForm((prev) => ({
-            ...prev,
-            nextBillingAmount: e.target.value,
-          }))
-        }
-        placeholder="예: 99000"
-      />
+      <p className="text-xs text-muted-foreground">
+        저장하면 다음에 새로 생성되는 자동결제부터 이 금액이 적용됩니다.
+      </p>
     </div>
 
         <div className="space-y-2 md:col-span-3">
@@ -1338,6 +1368,10 @@ const riskReasons = [
   ["allowPracticeCenter", "실습센터"],
   ["allowSettlementReport", "정산리포트"],
   ["allowPrivateCertificate", "민간자격증"],
+["allowSms", "문자발송"],
+["allowAcademicPortal", "학사관리시스템"],
+["allowCompanyHomepage", "회사 홈페이지"],
+["allowBlogAutomation", "블로그 자동화"],
   ["allowAiAssistant", "AI 업무비서"],
   ["allowKakaoAi", "카카오 AI"],
 ].map(([key, label]) => (
@@ -1614,6 +1648,10 @@ const riskReasons = [
   ["allowPracticeCenter", "실습센터"],
   ["allowSettlementReport", "정산리포트"],
   ["allowPrivateCertificate", "민간자격증"],
+["allowSms", "문자발송"],
+["allowAcademicPortal", "학사관리시스템"],
+["allowCompanyHomepage", "회사 홈페이지"],
+["allowBlogAutomation", "블로그 자동화"],
   ["allowAiAssistant", "AI 업무비서"],
   ["allowKakaoAi", "카카오 AI"],
 ].map(([key, label]) => (

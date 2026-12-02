@@ -33,17 +33,72 @@ export async function pasteRichBlock(page,frame,item){
   await page.keyboard.press(process.platform==='darwin'?'Meta+V':'Control+V');
  }catch(e){throw Error('Rich paste failed; no automatic retry: '+String(e.message).slice(0,120));}
 }
-export async function finishRichParagraph(page,frame){
- const state=await frame.evaluate(()=>{
-  const n=document.getSelection()?.anchorNode;
-  const el=n?.nodeType===1?n:n?.parentElement;
-  const p=el?.closest('.se-section-text p.se-text-paragraph');
-  if(!p)return null;
-  const clone=p.cloneNode(true);clone.querySelectorAll('.se-placeholder,[data-placeholder="true"]').forEach(e=>e.remove());
-  return {empty:!(clone.textContent||'').replace(/\s|[\u200b-\u200d\ufeff]/g,'')};
- });
- if(!state)throw Error('Rich paste moved caret outside body');
- if(!state.empty)await page.keyboard.press('Enter');
+export async function finishRichParagraph(page, frame) {
+    const selector = '.se-section-text p.se-text-paragraph';
+
+    const readCaret = () => frame.evaluate((selector) => {
+        const selection = document.getSelection();
+        if (!selection?.isCollapsed || !selection.anchorNode) {
+            return null;
+        }
+
+        const node = selection.anchorNode;
+        const element = node.nodeType === 1 ? node : node.parentElement;
+        const paragraph = element?.closest(selector);
+        if (!paragraph) return null;
+
+        const clone = paragraph.cloneNode(true);
+        clone.querySelectorAll('.se-placeholder, [data-placeholder="true"]')
+            .forEach((placeholder) => placeholder.remove());
+
+        return {
+            empty: !(clone.textContent ?? '')
+                .replace(/\s|[\u200b-\u200d\ufeff]/g, ''),
+        };
+    }, selector);
+
+    let caret = await readCaret();
+
+    if (!caret) {
+        const lastParagraph = frame.locator(`${selector}:visible`).last();
+        if (await lastParagraph.count() !== 1) {
+            throw Error('Rich paste caret recovery failed: no visible body paragraph');
+        }
+
+        await lastParagraph.click({ timeout: 5000 });
+
+        const restored = await lastParagraph.evaluate((paragraph) => {
+            const doc = paragraph.ownerDocument;
+            const selection = doc.getSelection();
+            const active = doc.activeElement;
+
+            if (!selection || !active || !active.contains(paragraph) ||
+                !paragraph.isContentEditable) {
+                return false;
+            }
+
+            const range = doc.createRange();
+            range.selectNodeContents(paragraph);
+            range.collapse(false);
+            selection.removeAllRanges();
+            selection.addRange(range);
+
+            return selection.isCollapsed &&
+                paragraph.contains(selection.anchorNode);
+        });
+
+        caret = restored ? await readCaret() : null;
+        if (!caret) {
+            throw Error('Rich paste caret recovery failed: no automatic retry or publish');
+        }
+    }
+
+    if (!caret.empty) {
+        await page.keyboard.press('Enter');
+        if (!(await readCaret())) {
+            throw Error('Rich paragraph break moved caret outside body');
+        }
+    }
 }
 export async function readRichBody(locator){
  return locator.evaluateAll(paragraphs=>paragraphs.flatMap(p=>{

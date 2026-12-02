@@ -386,21 +386,35 @@ const plannedTotalSubjectCount = plannedSemestersWithCount.length
   const { data: transferSubjectList } = trpc.transferSubject.list.useQuery({ studentId });
   const { data: transferAttachmentList } = trpc.transferAttachment.list.useQuery({ studentId });
   
+const { data: organizationFeatures } =
+  trpc.organizationFeatures.useQuery();
+
+const canRequestPractice =
+  organizationFeatures?.allowPracticeCenter === true;
+
+const canRequestPrivateCertificate =
+  organizationFeatures?.allowPrivateCertificate === true;
+
 const { data: privateCertificateMasterList } =
-  trpc.privateCertificateMaster.list.useQuery({
-    activeOnly: true,
-  });
+  trpc.privateCertificateMaster.list.useQuery(
+    { activeOnly: true },
+    { enabled: canRequestPrivateCertificate },
+  );
 
 const { data: subjectCatalogList } =
-  trpc.subjectCatalog.list.useQuery({
-    activeOnly: true,
-  });
+  trpc.subjectCatalog.list.useQuery({ activeOnly: true });
 
 const { data: privateCertificateRequestList } =
-  trpc.privateCertificate.listByStudent.useQuery({ studentId });
+  trpc.privateCertificate.listByStudent.useQuery(
+    { studentId },
+    { enabled: canRequestPrivateCertificate },
+  );
 
 const { data: practiceSupportList } =
-  trpc.practiceSupport.listByStudent.useQuery({ studentId });
+  trpc.practiceSupport.listByStudent.useQuery(
+    { studentId },
+    { enabled: canRequestPractice },
+  );
 
 const {
   data: administrativeSummary,
@@ -2681,6 +2695,7 @@ practiceRequiredSelection: normalizePracticeSelection((plan as any)?.hasPractice
 
 practiceSemesterLabel:
   selectedPracticeSupport?.practiceSemesterLabel ||
+  plan?.practiceSemesterLabel ||
   selectedSemester?.semesterLabel ||
   getCurrentAcademicSemesterLabel(),
 
@@ -2691,9 +2706,9 @@ practiceDate: plan?.practiceDate || "",
       (plan as any)?.practiceStatus ||
       "미섭외",
     specialNotes: plan?.specialNotes || "",
-    practiceAddress:
-      selectedPracticeSupport?.inputAddress ||
-      (student as any)?.address ||
+     practiceAddress:
+      selectedPracticeSupport?.inputAddress ??
+      plan?.practiceAddress ??
       "",
 practiceCourse: ALL_PRACTICE_COURSES_VALUE,
   });
@@ -2754,12 +2769,16 @@ if (isReadOnly) {
       practiceDate: planForm.practiceDate || undefined,
       practiceArranged: planForm.practiceArranged,
       practiceStatus: (planForm.practiceStatus as any) || undefined,
-practiceSemesterLabel:
-  planForm.practiceSemesterLabel || undefined,
+      practiceSemesterLabel: planForm.hasPractice
+        ? planForm.practiceSemesterLabel.trim() || null
+        : null,
+      practiceAddress: planForm.hasPractice
+        ? planForm.practiceAddress.trim() || null
+        : null,
       specialNotes: planForm.specialNotes || undefined,
     });
 
-if (planForm.practiceRequiredSelection === "not_required") {
+if (canRequestPractice && planForm.practiceRequiredSelection === "not_required") {
   const rows = practiceSupportList || [];
 
   for (const row of rows as any[]) {
@@ -2771,7 +2790,7 @@ if (planForm.practiceRequiredSelection === "not_required") {
   }
 }
 
-    if (planForm.hasPractice) {
+    if (canRequestPractice && planForm.hasPractice) {
       if (!student) {
         throw new Error("학생 정보를 찾을 수 없습니다.");
       }
@@ -4671,10 +4690,11 @@ const getCountStatusClass = (current: number, target: number) => {
     <CardHeader className="flex flex-row items-center justify-between pb-3">
       <CardTitle className="text-base">학기별 예정표 / 결제표</CardTitle>
           <div className="flex gap-2">
+  {canRequestPrivateCertificate && (
   <Button
     variant="outline"
     size="sm"
-disabled={isReadOnly}
+    disabled={isReadOnly}
     onClick={() => {
       setSelectedPrivateCertNames([]);
       setPrivateCertDialogOpen(true);
@@ -4683,6 +4703,7 @@ disabled={isReadOnly}
   >
     민간자격증 요청
   </Button>
+)}
 
 <Button
   variant="outline"
@@ -5201,7 +5222,7 @@ disabled={isReadOnly}
 </div>
 )}
 
-{requestedPrivateCertList.length > 0 && (
+{canRequestPrivateCertificate && requestedPrivateCertList.length > 0 && (
   <div
   ref={privateCertificateSectionRef}
   className={`rounded-lg p-4 text-sm border transition-all duration-500 ${
@@ -5247,7 +5268,20 @@ disabled={isReadOnly}
   </div>
 )} 
 
-{plan.hasPractice && (
+{plan.hasPractice && !canRequestPractice && (
+  <div className="rounded-lg bg-blue-50 p-4 text-sm">
+    <p className="mb-2 font-medium text-blue-700">실습 정보</p>
+    <p>실습 예정일 · {plan.practiceDate || "-"}</p>
+    <p>학기 구분 · {plan.practiceSemesterLabel || "-"}</p>
+    <p>주소 · {plan.practiceAddress || "-"}</p>
+    <p>
+      실습 시간 ·{" "}
+      {plan.practiceHours != null ? `${plan.practiceHours}시간` : "-"}
+    </p>
+  </div>
+)}
+
+{plan.hasPractice && canRequestPractice && (
   <div
     ref={practiceSupportSectionRef}
     className={`rounded-lg p-4 text-sm transition-all duration-500 ${
@@ -5479,8 +5513,10 @@ disabled={isReadOnly}
       />
       <span className="font-bold text-sm">실습 필요</span>
     </div>
-    <p className="mt-2 text-xs text-muted-foreground">
-      실습배정지원센터로 요청을 보내고 섭외 상태를 관리합니다.
+        <p className="mt-2 text-xs text-muted-foreground">
+      {canRequestPractice
+        ? "실습배정지원센터로 요청을 보내고 섭외 상태를 관리합니다."
+        : "플랜에 실습 시간과 예정일을 저장합니다."}
     </p>
   </button>
 
@@ -5531,12 +5567,15 @@ disabled={isReadOnly}
 
 {planForm.practiceRequiredSelection === "required" && (
   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pl-6 border-l-2 border-blue-200">
-    <div className="md:col-span-2">
-      <p className="text-xs text-muted-foreground">
-        실습교육원/실습기관 선택은 실습배정지원센터에서 진행됩니다.
-      </p>
-    </div>
+        {canRequestPractice && (
+      <div className="md:col-span-2">
+        <p className="text-xs text-muted-foreground">
+          실습교육원/실습기관 선택은 실습배정지원센터에서 진행됩니다.
+        </p>
+      </div>
+    )}
 
+{canRequestPractice && (
 <div className="space-y-2">
   <Label>실습 요청 과정</Label>
   <Select
@@ -5566,9 +5605,10 @@ disabled={isReadOnly}
   </Select>
 
   <p className="text-xs text-muted-foreground">
-    같은 과정으로 다시 요청하면 기존 실습 요청을 덮어쓰고, 다른 과정은 신규 실습 요청으로 생성됩니다.
+        같은 과정으로 다시 요청하면 기존 실습 요청을 덮어쓰고, 다른 과정은 신규 요청으로 생성됩니다.
   </p>
 </div>
+)}
 
     <div className="space-y-1">
       <Label className="text-xs">실습 시간</Label>
@@ -7111,7 +7151,11 @@ semesterId: r.semesterId ? String(r.semesterId) : "",
         </Card>
 </div>
       )}
-	      <Dialog open={privateCertDialogOpen} onOpenChange={setPrivateCertDialogOpen}>
+	     {/* 민간자격증 요청 Dialog */}
+<Dialog
+  open={canRequestPrivateCertificate && privateCertDialogOpen}
+  onOpenChange={setPrivateCertDialogOpen}
+>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>민간자격증 요청</DialogTitle>

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { router, protectedProcedure, hostProcedure } from "../_core/trpc";
 import * as db from "../db";
+import { getOrganizationFeatureFlags } from "../saasdb";
 import { throwAppError } from "../_core/appError";
 import { ERROR_CODES } from "../_core/errorCodes";
 
@@ -16,6 +17,23 @@ function getCtxOrganizationId(ctx: any) {
   return organizationId;
 }
 
+async function getPrivateCertificateOrganizationId(
+  ctx: Parameters<typeof getCtxOrganizationId>[0],
+) {
+  const organizationId = getCtxOrganizationId(ctx);
+  const features = await getOrganizationFeatureFlags(organizationId);
+
+  if (features.allowPrivateCertificate !== true) {
+    throwAppError(
+      ERROR_CODES.PERMISSION_DENIED,
+      "현재 회사는 민간자격증 기능을 사용할 수 없습니다.",
+      403,
+    );
+  }
+
+  return organizationId;
+}
+
 export const privateCertificateMasterRouter = router({
   list: protectedProcedure
     .input(
@@ -26,7 +44,7 @@ export const privateCertificateMasterRouter = router({
         .optional()
     )
     .query(async ({ ctx, input }) => {
-      const organizationId = getCtxOrganizationId(ctx);
+      const organizationId = await getPrivateCertificateOrganizationId(ctx);
 
       return db.listPrivateCertificateMasters({
         organizationId,
@@ -48,7 +66,7 @@ export const privateCertificateMasterRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const organizationId = getCtxOrganizationId(ctx);
+      const organizationId = await getPrivateCertificateOrganizationId(ctx);
 
       const id = await db.createPrivateCertificateMaster({
         organizationId,
@@ -84,7 +102,7 @@ export const privateCertificateMasterRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const organizationId = getCtxOrganizationId(ctx);
+      const organizationId = await getPrivateCertificateOrganizationId(ctx);
       const data: any = {};
 
       if (input.name !== undefined) data.name = input.name.trim();
@@ -123,7 +141,7 @@ export const privateCertificateMasterRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const organizationId = getCtxOrganizationId(ctx);
+      const organizationId = await getPrivateCertificateOrganizationId(ctx);
 
       await db.deletePrivateCertificateMaster(input.id, {
         organizationId,

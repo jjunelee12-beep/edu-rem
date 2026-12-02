@@ -11,7 +11,7 @@ import {
   UserRound,
   UsersRound,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRoute } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Badge } from "@/components/ui/badge";
@@ -136,6 +136,14 @@ export default function PublicStaffTeamPage() {
   const activeManagement = managementItems.find((item) => item.key === selectedManagement) || managementItems[0];
   const { data, isLoading, isError } = trpc.staffProfile.public.companyTeamPage.useQuery({ slug }, { enabled: slug.length > 0, retry: false });
 
+  const titleCompanyName = String(data?.branding?.companyName ?? "").trim();
+
+  useEffect(() => {
+    document.title = titleCompanyName
+      ? `${titleCompanyName} | 담당자 소개`
+      : "담당자 소개";
+  }, [titleCompanyName]);
+
   if (isLoading) {
     return <div className="flex min-h-screen items-center justify-center bg-[#f5f8ff]"><div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" />담당자 소개 페이지를 불러오는 중입니다.</div></div>;
   }
@@ -182,15 +190,17 @@ const openStudentPortal = () => {
         <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/95 backdrop-blur">
           <div className="mx-auto flex h-[72px] max-w-[1180px] items-center justify-between px-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
-  <button
-    type="button"
-    onClick={openStudentPortal}
-    className="group flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-blue-100 bg-blue-50 px-3 text-[11px] font-extrabold text-blue-700 shadow-sm transition hover:border-blue-200 hover:bg-blue-100 sm:h-11 sm:px-4 sm:text-[12px]"
-    aria-label="업무포탈로 이동"
-  >
-    <LogIn className="h-4 w-4" />
-    <span>업무포탈</span>
-  </button>
+    {publicData.organization?.academicPortalAvailable === true && (
+    <button
+      type="button"
+      onClick={openStudentPortal}
+      className="group flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-blue-100 bg-blue-50 px-3 text-[11px] font-extrabold text-blue-700 shadow-sm transition hover:border-blue-200 hover:bg-blue-100 sm:h-11 sm:px-4 sm:text-[12px]"
+      aria-label="학사관리시스템으로 이동"
+    >
+      <LogIn className="h-4 w-4" />
+      <span>학사관리시스템</span>
+    </button>
+  )}
 
   {companyLogoUrl ? (
     <img
