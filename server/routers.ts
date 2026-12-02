@@ -4490,13 +4490,26 @@ degreeRequirements:
       }
     : null,
 
+      degreeApplicationWindow:
+        calculation?.administrativeTimeline?.degree.applicationWindow ?? null,
+
+      semesterPlanningIssues: [
+        ...(calculation?.semesterPlan.unresolvedReasons ?? []),
+        ...(calculation?.semesterPlan.warnings ?? []),
+      ],
+
+      studyFinishedAt:
+        calculation && "studyEndDate" in calculation
+          ? calculation.studyEndDate
+          : null,
+
       semesters:
         calculation?.semesterPlan
           ?.semesters.map(semester => ({
             semesterLabel:
               semester.semesterLabel,
 
-            subjectCount:
+                       subjectCount:
               semester.subjectCount,
 
             credits:
@@ -14819,15 +14832,17 @@ qualificationOverrides: router({
        * "현재 과정은 자동계산 지원 준비 중"
        * 같은 상태를 표시할 수 있도록 반환한다.
        */
-      if (
-        courseKey === "unknown"
-      ) {
+            if (courseKey === "unknown") {
+        const override = await db.getStudentQualificationOverride({
+          organizationId,
+          studentId: input.studentId,
+          courseKey: "manual_plan",
+        });
+
         return {
           supported: false as const,
-
           courseKey: null,
-
-          override: null,
+          override: override ?? null,
         };
       }
 
@@ -35646,6 +35661,263 @@ if (rest.studentLoginId !== undefined) {
 }),
 
   plan: router({
+
+    getInitialDesignContext: protectedProcedure
+      .input(z.object({ studentId: z.number().int().positive() }))
+      .query(async ({ ctx, input }) => {
+        const organizationId = getCtxOrganizationId(ctx);
+        const options = { organizationId };
+        const student = await db.getStudent(input.studentId, options);
+
+        if (!student) {
+          throwAppError(
+            ERROR_CODES.DATA_NOT_FOUND,
+            "학생을 찾을 수 없습니다.",
+            404,
+          );
+        }
+
+        if (
+          !isAdminOrHost(ctx.user) &&
+          student.assigneeId !== Number(ctx.user.id)
+        ) {
+          throwAppError(
+            ERROR_CODES.PERMISSION_DENIED,
+            "권한이 없습니다.",
+            403,
+          );
+        }
+
+        const [plan, semesters, subjects, practices] = await Promise.all([
+          db.getPlan(input.studentId, options),
+          db.listSemesters(input.studentId, options),
+          db.listPlanSemesters(input.studentId, options),
+          db.listPracticeSupportRequestsByStudent(input.studentId, options),
+        ]);
+
+        if (plan || semesters.length || subjects.length || practices.length) {
+          return { canCreate: false as const };
+        }
+
+        const [consultation, transferSubjects] = await Promise.all([
+          student.consultationId
+            ? db.getConsultation(student.consultationId, options)
+            : null,
+          db.listTransferSubjects(input.studentId, options),
+        ]);
+
+        return {
+          canCreate: true as const,
+          desiredCourse:
+            consultation?.desiredCourse?.trim() || student.course || "",
+          finalEducation: consultation?.finalEducation?.trim() || "",
+          transferSubjects: transferSubjects.map((subject) => ({
+            id: subject.id,
+            schoolName: subject.schoolName,
+            subjectName: subject.subjectName,
+            completionYear: subject.completionYear,
+            transferCategory: subject.transferCategory,
+            credits: subject.credits,
+          })),
+        };
+      }),
+
+    previewManualSchedule: protectedProcedure
+      .input(
+        z.object({
+          requiresDegreeApplication: z.boolean(),
+          semesters: z
+            .array(
+              z.object({
+                plannedMonth: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/),
+                semesterLabel: z.string().regex(/^20\d{2}년 [12]학기$/),
+              }),
+            )
+            .min(1)
+            .max(20),
+        }),
+      )
+            .query(({ input }) => {
+        const endDates = input.semesters.map(({ plannedMonth, semesterLabel }) => {
+          const [year, month] = plannedMonth.split("-").map(Number);
+
+          const startsAfterBoundary =
+            (month === 5 && semesterLabel === `${year}년 2학기`) ||
+            (month === 11 && semesterLabel === `${year + 1}년 1학기`);
+
+          const startDay = startsAfterBoundary ? 16 : 1;
+
+          // 예정 개강일 기준 4개월 뒤의 전날
+          return new Date(Date.UTC(year, month - 1 + 4, startDay - 1))
+            .toISOString()
+            .slice(0, 10);
+        });
+
+        const studyEndDate = endDates.sort().at(-1) ?? null;
+
+        if (!studyEndDate || !input.requiresDegreeApplication) {
+          return { studyEndDate, degreeApplicationWindow: null };
+        }
+
+        const year = Number(studyEndDate.slice(0, 4));
+        const windows = [
+          { startDate: `${year - 1}-12-15`, endDate: `${year}-01-15` },
+          { startDate: `${year}-06-15`, endDate: `${year}-07-15` },
+          { startDate: `${year}-12-15`, endDate: `${year + 1}-01-15` },
+        ];
+
+        const window = windows.find(({ endDate }) => studyEndDate <= endDate);
+
+        return {
+          studyEndDate,
+          degreeApplicationWindow: window
+            ? {
+                ...window,
+                label: `${window.startDate} ~ ${window.endDate}`,
+              }
+            : null,
+        };
+      }),
+
+    saveInitialDesign: protectedProcedure
+      .input(
+        z.object({
+          studentId: z.number().int().positive(),
+          desiredCourse: z.string().trim().min(1).max(200),
+          finalEducation: z.string().trim().min(1).max(100),
+          expectedTotalSubjects: z.number().int().min(1).max(160).optional(),
+          degreeApplication: z.enum(["required", "not_required"]).optional(),
+          degreeType: z.enum([
+            "associate",
+            "bachelor",
+            "second_major_associate",
+            "second_major_bachelor",
+          ]).optional(),
+          transferSubjects: z
+            .array(
+              z.object({
+                id: z.number().int().positive().optional(),
+                subjectName: z.string().trim().min(1).max(255),
+                completionYear: z.number().int().min(1950).max(new Date().getFullYear()),
+                transferCategory: z.enum(["전공", "교양", "일반"]),
+                credits: z.number().int().positive(),
+              }),
+            )
+            .max(100)
+            .default([])
+            .refine(
+              (rows) => {
+                const ids = rows.flatMap((row) => row.id == null ? [] : [row.id]);
+                return new Set(ids).size === ids.length;
+              },
+              "같은 이전 이수과목이 중복으로 선택되었습니다.",
+            ),
+          hasPractice: z.boolean(),
+                   practice: z
+            .object({
+              hours: z.union([z.literal(120), z.literal(160), z.literal(240)]).optional(),
+              date: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/),
+              semesterLabel: z.string().regex(/^20\d{2}년 [12]학기$/),
+              address: z.string().trim().max(500).optional(),
+            })
+            .optional(),
+          plannedSemesters: z
+            .array(
+              z.object({
+                semesterLabel: z.string().regex(/^20\d{2}년 [12]학기$/),
+                plannedMonth: z.string().regex(/^20\d{2}-?(0[1-9]|1[0-2])$/),
+                plannedInstitutionId: z.number().int().positive(),
+                plannedSubjectCount: z.number().int().min(0).max(8),
+                plannedAmount: z.number().int().min(0).max(999_999_999_999),
+              }),
+            )
+            .min(1)
+            .max(20),
+        }),
+      )
+            .mutation(async ({ ctx, input }) => {
+        const course = input.desiredCourse.replace(/\s/g, "");
+        const isSocialWorker = course === "사복" || course === "사회복지사2급";
+        if (!isSocialWorker) {
+          const allocatedSubjects = input.plannedSemesters.reduce(
+            (sum, semester) => sum + semester.plannedSubjectCount,
+            0,
+          );
+
+          if (input.expectedTotalSubjects !== allocatedSubjects) {
+            throwAppError(
+              ERROR_CODES.INVALID_REQUEST,
+              "입력한 총 과목수와 학기별 배정 합계가 일치해야 합니다.",
+              400,
+            );
+          }
+        }
+
+
+        if (!isSocialWorker && !input.degreeApplication) {
+          throwAppError(
+            ERROR_CODES.INVALID_REQUEST,
+            "학위 신청 여부를 선택해 주세요.",
+            400,
+          );
+        }
+
+        if (
+          !isSocialWorker &&
+          input.degreeApplication === "required" &&
+          !input.degreeType
+        ) {
+          throwAppError(
+            ERROR_CODES.INVALID_REQUEST,
+            "신청할 학위 유형을 선택해 주세요.",
+            400,
+          );
+        }
+
+        const courseKey = resolveQualificationRiskCourseKey(input.desiredCourse);
+
+        if (input.hasPractice && !input.practice) {
+          throwAppError(
+            ERROR_CODES.INVALID_REQUEST,
+            "실습 예정일과 학기 구분을 입력해 주세요.",
+            400,
+          );
+        }
+
+        if (!input.hasPractice && input.practice) {
+          throwAppError(
+            ERROR_CODES.INVALID_REQUEST,
+            "실습 필요 여부를 확인해 주세요.",
+            400,
+          );
+        }
+
+        if (input.practice) {
+          await assertOrganizationFeatureEnabled(
+            getCtxOrganizationId(ctx),
+            "allowPracticeCenter",
+            "현재 회사는 실습배정지원센터 기능을 사용할 수 없습니다.",
+          );
+        }
+
+        return db.saveInitialStudentPlanDesign({
+          ...input,
+          organizationId: getCtxOrganizationId(ctx),
+          actorId: Number(ctx.user.id),
+          canManageStudents: isAdminOrHost(ctx.user),
+          degreeSelection: !isSocialWorker && input.degreeApplication
+            ? {
+                courseKey: courseKey === "unknown" || !courseKey
+                  ? "manual_plan"
+                  : courseKey,
+                application: input.degreeApplication,
+                track: input.degreeApplication === "required"
+                  ? input.degreeType
+                  : "none",
+              }
+            : undefined,
+        });
+      }),
     get: protectedProcedure
   .input(z.object({ studentId: z.number() }))
   .query(async ({ ctx, input }) => {

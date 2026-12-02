@@ -5,7 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
-import { Eye, Search, Loader2, Filter } from "lucide-react";
+import { ClipboardList, Eye, Search, Loader2, Filter } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { formatPhone } from "@/lib/format";
@@ -82,6 +89,15 @@ const withOrgPath = (path: string) => {
 };
   const [, setLocation] = useLocation();
   const utils = trpc.useUtils();
+const [designStudentId, setDesignStudentId] = useState<number | null>(null);
+
+const designContext = trpc.plan.getInitialDesignContext.useQuery(
+  { studentId: designStudentId ?? 0 },
+  {
+    enabled: designStudentId !== null,
+    staleTime: 0,
+  },
+);
   const { data: students, isLoading } =
   trpc.student.list.useQuery(undefined, {
     refetchOnMount: "always",
@@ -431,7 +447,8 @@ useEffect(() => {
   isAdmin={!!isAdmin}
   userMap={userMap}
   onBlur={handleCellBlur}
-  onDetail={(id) => {
+onDesign={setDesignStudentId}
+onDetail={(id) => {
   if (user?.id) {
     studentListViewStateCache.set(viewStateKey, {
       searchTerm,
@@ -470,7 +487,1006 @@ useEffect(() => {
       )}
 
       <p className="text-xs text-muted-foreground">총 {filtered.length}명 표시</p>
-    </div>
+    <Dialog
+  open={designStudentId !== null}
+  onOpenChange={(open) => {
+    if (!open) setDesignStudentId(null);
+  }}
+>
+  <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-5xl">
+    <DialogHeader>
+      <DialogTitle>플랜 설계</DialogTitle>
+      <DialogDescription>
+        학생의 희망과정과 이전 이수내역을 확인해 주세요.
+      </DialogDescription>
+    </DialogHeader>
+
+    {designContext.isFetching ? (
+      <p role="status" className="text-sm text-muted-foreground">
+        학생 정보를 불러오는 중입니다.
+      </p>
+    ) : designContext.isError ? (
+      <div className="space-y-2">
+        <p role="alert" className="text-sm text-destructive">
+          {designContext.error.message}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void designContext.refetch()}
+        >
+          다시 불러오기
+        </Button>
+      </div>
+    ) : designContext.data?.canCreate === false ? (
+      <p role="status" className="text-sm">
+        이미 등록된 설계가 있습니다. 학생 상세에서 확인해 주세요.
+      </p>
+       ) : designContext.data?.canCreate ? (
+      <div className="space-y-4">
+        <div className="rounded-md bg-muted p-3 text-sm">
+          <p>희망과정 · {designContext.data.desiredCourse || "미입력"}</p>
+          <p>최종학력 · {designContext.data.finalEducation || "미입력"}</p>
+        </div>
+
+        {designStudentId !== null && (
+          <InitialDesignSemesterTable
+            key={designStudentId}
+            studentId={designStudentId}
+            onSaved={(studentId) => {
+              setDesignStudentId(null);
+              setLocation(withOrgPath(`/students/${studentId}`));
+            }}
+            desiredCourse={designContext.data.desiredCourse}
+            finalEducation={designContext.data.finalEducation}
+            transferSubjects={designContext.data.transferSubjects}
+          />
+        )}
+      </div>
+    ) : null}
+  </DialogContent>
+</Dialog>
+</div>
+  );
+}
+
+type InitialDesignSemester = {
+  key: number;
+  plannedMonth: string;
+  semesterLabel: string;
+  institutionId: string;
+  subjectCount: string;
+  tuition: string;
+};
+
+function getAcademicSemesterOptions(plannedMonth: string): string[] {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(plannedMonth)) return [];
+
+  const [year, month] = plannedMonth.split("-").map(Number);
+
+  if (month === 5) return [`${year}년 1학기`, `${year}년 2학기`];
+  if (month === 11) return [`${year}년 2학기`, `${year + 1}년 1학기`];
+  if (month === 12) return [`${year + 1}년 1학기`];
+
+  return [`${year}년 ${month < 5 ? 1 : 2}학기`];
+}
+
+function makeInitialDesignSemester(
+  key: number,
+  plannedMonth = "",
+): InitialDesignSemester {
+  const options = getAcademicSemesterOptions(plannedMonth);
+
+  return {
+    key,
+    plannedMonth,
+    semesterLabel: options.length === 1 ? options[0] : "",
+    institutionId: "",
+    subjectCount: "",
+    tuition: "",
+  };
+}
+
+function InitialDesignSemesterTable({
+  studentId,
+  onSaved,
+  desiredCourse,
+  finalEducation,
+  transferSubjects,
+}: {
+  studentId: number;
+  onSaved: (studentId: number) => void;
+  desiredCourse: string;
+  finalEducation: string;
+    transferSubjects: {
+    id: number;
+    subjectName: string;
+    completionYear: number | null;
+    transferCategory: "전공" | "교양" | "일반";
+    credits: number;
+  }[];
+}) {
+  const courseKey = desiredCourse.replace(/\s/g, "");
+  const isSocialWorker = courseKey === "사복" || courseKey === "사회복지사2급";
+  const [targetSubjectCount, setTargetSubjectCount] = useState("");
+  const calculation = trpc.socialWorkerGuide.calculatePersonal.useMutation();
+  const [degreeApplication, setDegreeApplication] = useState<
+    "" | "required" | "not_required"
+  >("");
+    const [degreeType, setDegreeType] = useState<
+    "" | "associate" | "bachelor" | "second_major_associate" | "second_major_bachelor"
+  >("");
+
+      const [practiceSelection, setPracticeSelection] =
+    useState<"" | "required" | "not_required">("");
+
+  const [practiceDraft, setPracticeDraft] = useState({
+    date: "",
+    semesterLabel: "",
+    hours: "" as "" | "120" | "160" | "240",
+    address: "",
+  });
+
+  const utils = trpc.useUtils();
+
+  const saveDesign = trpc.plan.saveInitialDesign.useMutation({
+    onSuccess: ({ studentId }) => {
+      void utils.student.list.invalidate();
+      void utils.plan.getInitialDesignContext.invalidate({ studentId });
+      toast.success("플랜을 저장했습니다.");
+      onSaved(studentId);
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const { data: institutions, isLoading, isError, refetch } =
+    trpc.educationInstitution.list.useQuery();
+  const nextKey = useRef(2);
+  const [transferDrafts, setTransferDrafts] = useState(() =>
+    transferSubjects.map((row) => ({
+      key: `saved-${row.id}`,
+      id: row.id as number | undefined,
+      subjectName: row.subjectName,
+      completionYear: row.completionYear?.toString() ?? "",
+      transferCategory: row.transferCategory,
+      credits: String(row.credits),
+    })),
+  );
+  const nextTransferKey = useRef(1);
+  const afterTransferRef = useRef<HTMLDivElement>(null);
+
+  function updateTransferDraft(
+    key: string,
+    changes: Partial<(typeof transferDrafts)[number]>,
+  ) {
+    setTransferDrafts((current) =>
+      current.map((row) => row.key === key ? { ...row, ...changes } : row),
+    );
+  }
+
+  function readTransferDrafts() {
+    const currentYear = new Date().getFullYear();
+    const valid = transferDrafts.every((row) =>
+      row.subjectName.trim().length > 0 &&
+     /^\d{4}$/.test(row.completionYear) &&
+      Number(row.completionYear) >= 1950 &&
+      Number(row.completionYear) <= currentYear &&
+      /^\d+$/.test(row.credits) &&
+      Number.isSafeInteger(Number(row.credits)) &&
+      Number(row.credits) > 0
+    );
+
+    if (!valid) {
+      toast.error("이전 이수과목의 과목명, 수강연도, 학점을 확인해 주세요.");
+      return null;
+    }
+
+    return transferDrafts.map(({ key, ...row }) => ({
+      ...row,
+      subjectName: row.subjectName.trim(),
+      completionYear: Number(row.completionYear),
+      credits: Number(row.credits),
+    }));
+  }
+
+  const [rows, setRows] = useState(() => {
+    const currentMonth = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Seoul",
+      year: "numeric",
+      month: "2-digit",
+    }).format(new Date());
+
+    return [makeInitialDesignSemester(1, currentMonth)];
+  });
+
+  const manualScheduleRows = rows.map(({ plannedMonth, semesterLabel }) => ({
+    plannedMonth,
+    semesterLabel,
+  }));
+
+  const canPreviewManualSchedule =
+    !isSocialWorker &&
+    degreeApplication !== "" &&
+    (degreeApplication === "not_required" || degreeType !== "") &&
+    rows.length > 0 &&
+    rows.every(
+      (row) =>
+        /^20\d{2}-(0[1-9]|1[0-2])$/.test(row.plannedMonth) &&
+        getAcademicSemesterOptions(row.plannedMonth).includes(row.semesterLabel) &&
+        row.subjectCount !== "",
+    );
+
+  const manualSchedule = trpc.plan.previewManualSchedule.useQuery(
+    {
+      requiresDegreeApplication: degreeApplication === "required",
+      semesters: manualScheduleRows,
+    },
+    { enabled: canPreviewManualSchedule },
+  );
+
+  function updateRow(key: number, changes: Partial<InitialDesignSemester>) {
+    setRows((current) =>
+      current.map((row) => (row.key === key ? { ...row, ...changes } : row)),
+    );
+  }
+
+  function calculateSocialWorkerPlan() {
+    const educationByLabel = {
+      고졸: "고졸",
+      고등학교졸업: "고졸",
+      전문대졸: "2년제",
+      "2년제": "2년제",
+      "2년제졸업": "2년제",
+      "3년제": "3년제",
+      "3년제졸업": "3년제",
+      대졸: "4년제",
+      "4년제": "4년제",
+      "4년제졸업": "4년제",
+      중퇴: "중퇴",
+      대학중퇴: "중퇴",
+      대학교중퇴: "중퇴",
+      대학원: "대학원",
+      대학원졸업: "대학원",
+    } as const;
+
+    const educationKey = finalEducation.replace(/\s/g, "");
+    const education = Object.prototype.hasOwnProperty.call(
+      educationByLabel,
+      educationKey,
+    )
+      ? educationByLabel[educationKey as keyof typeof educationByLabel]
+      : undefined;
+
+    if (!education) {
+      toast.error("CRM에 등록된 최종학력을 확인해 주세요.");
+      return;
+    }
+
+    const first = rows[0];
+    if (!first?.plannedMonth || !first.semesterLabel) {
+      toast.error("첫 학기의 예정 개강월과 학기 구분을 선택해 주세요.");
+      return;
+    }
+
+    const [year, month] = first.plannedMonth.split("-").map(Number);
+    const startsAfterBoundary =
+  (month === 5 && first.semesterLabel === `${year}년 2학기`) ||
+  (month === 11 && first.semesterLabel === `${year + 1}년 1학기`);
+
+        const completedTransfers = readTransferDrafts();
+    if (!completedTransfers) return;
+
+    const existingCredits = { major: 0, liberal: 0, general: 0 };
+
+    for (const subject of completedTransfers) {
+      if (subject.transferCategory === "전공") existingCredits.major += subject.credits;
+      if (subject.transferCategory === "교양") existingCredits.liberal += subject.credits;
+      if (subject.transferCategory === "일반") existingCredits.general += subject.credits;
+    }
+
+    const hasPreviousStudy = completedTransfers.length > 0;
+
+    calculation.mutate(
+      {
+        startDate: `${first.plannedMonth}-${startsAfterBoundary ? "16" : "01"}`,
+        finalEducation: education,
+        previousStudy: hasPreviousStudy ? "yes" : "none",
+        completedSubjects: completedTransfers.map((subject) => ({
+          subjectName: subject.subjectName,
+          completionYear: subject.completionYear,
+        })),
+        creditStatus: hasPreviousStudy ? "known" : "none",
+        existingCredits,
+        creditInputMode: "inclusive",
+      },
+      {
+        onSuccess: (result) => {
+          if (result.semesters.length === 0) return;
+
+          setRows(
+            result.semesters.map((semester) => ({
+              ...makeInitialDesignSemester(
+                nextKey.current++,
+                semester.startDate.slice(0, 7),
+              ),
+              semesterLabel: semester.semesterLabel,
+              subjectCount: String(semester.subjectCount),
+            })),
+          );
+        },
+      },
+    );
+  }
+
+  function saveInitialPlan() {
+            if (saveDesign.isPending || practiceSelection === "") return;
+
+    if (
+      practiceSelection === "required" &&
+      (!practiceDraft.date || !practiceDraft.semesterLabel)
+    ) {
+      toast.error("실습 예정일과 학기 구분을 입력해 주세요.");
+      return;
+    }
+
+    if (isSocialWorker && !calculation.data?.success) {
+      toast.error("사복 자동 설계를 먼저 완료해 주세요.");
+      return;
+    }
+
+    if (!desiredCourse.trim() || !finalEducation.trim()) {
+      toast.error("CRM의 희망과정과 최종학력을 확인해 주세요.");
+      return;
+    }
+
+    if (
+      !isSocialWorker &&
+      (!degreeApplication || (degreeApplication === "required" && !degreeType))
+    ) {
+      toast.error("학위 신청 여부와 학위 유형을 확인해 주세요.");
+      return;
+    }
+
+    const transfers = readTransferDrafts();
+    if (!transfers) return;
+
+    const validRows = rows.every(
+      (row) =>
+        getAcademicSemesterOptions(row.plannedMonth).includes(row.semesterLabel) &&
+        /^\d+$/.test(row.institutionId) &&
+        Number(row.institutionId) > 0 &&
+        /^[0-8]$/.test(row.subjectCount) &&
+        /^\d{1,12}$/.test(row.tuition),
+    );
+
+    if (!validRows || !rows.some((row) => Number(row.subjectCount) > 0)) {
+      toast.error("각 학기의 개강월, 학기 구분, 교육원, 과목수, 수강료를 확인해 주세요.");
+      return;
+    }
+
+    if (!subjectAllocationMatches) {
+      toast.error("입력한 총 과목수와 학기별 배정 합계를 맞춰 주세요.");
+      return;
+    }
+
+    saveDesign.mutate({
+      studentId,
+      desiredCourse,
+      finalEducation,
+      expectedTotalSubjects: isSocialWorker ? undefined : targetCount,
+            hasPractice: practiceSelection === "required",
+      practice: practiceSelection === "required"
+        ? {
+            date: practiceDraft.date,
+            semesterLabel: practiceDraft.semesterLabel,
+            hours: practiceDraft.hours
+              ? (Number(practiceDraft.hours) as 120 | 160 | 240)
+              : undefined,
+            address: practiceDraft.address.trim() || undefined,
+          }
+        : undefined,
+      degreeApplication: isSocialWorker ? undefined : degreeApplication || undefined,
+      degreeType: !isSocialWorker && degreeApplication === "required"
+        ? degreeType || undefined
+        : undefined,
+      transferSubjects: transfers,
+      plannedSemesters: rows.map((row) => ({
+        semesterLabel: row.semesterLabel,
+        plannedMonth: row.plannedMonth,
+        plannedInstitutionId: Number(row.institutionId),
+        plannedSubjectCount: Number(row.subjectCount),
+        plannedAmount: Number(row.tuition),
+      })),
+    });
+  }
+
+  const totalSubjects = rows.reduce(
+    (sum, row) => sum + Number(row.subjectCount),
+    0,
+  );
+
+  const targetCount = Number(targetSubjectCount);
+  const hasValidTargetCount =
+    Number.isInteger(targetCount) && targetCount >= 1 && targetCount <= 160;
+  const remainingSubjects = targetCount - totalSubjects;
+  const subjectAllocationMatches =
+    isSocialWorker || (hasValidTargetCount && remainingSubjects === 0);
+
+  const totalTuition = rows.reduce(
+    (sum, row) => sum + Number(row.tuition),
+    0,
+  );
+
+  return (
+    <section className="space-y-3">
+      <div className="space-y-2 rounded-md border p-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-medium">전적대 / 이전 이수과목</h3>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={transferDrafts.length >= 100}
+            onClick={() => {
+              const key = `new-${nextTransferKey.current++}`;
+              setTransferDrafts((current) => [
+                ...current,
+                {
+                  key,
+                  id: undefined,
+                  subjectName: "",
+                  completionYear: "",
+                  transferCategory: "전공",
+                  credits: "3",
+                },
+              ]);
+            }}
+          >
+            + 과목 추가
+          </Button>
+        </div>
+
+                {transferDrafts.length === 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground">
+              이전 이수과목이 있으면 과목을 추가해 주세요.
+            </p>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                afterTransferRef.current?.focus({ preventScroll: true });
+                afterTransferRef.current?.scrollIntoView({ block: "start" });
+              }}
+            >
+              해당 없음 · 다음
+            </Button>
+          </div>
+        )}
+
+        {transferDrafts.map((row) => (
+          <div
+            key={row.key}
+            className="grid grid-cols-2 gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto]"
+          >
+            <Input
+              aria-label="과목명"
+              placeholder="과목명"
+              maxLength={255}
+              value={row.subjectName}
+              onChange={(event) =>
+                updateTransferDraft(row.key, { subjectName: event.target.value })
+              }
+            />
+            <Input
+              aria-label="수강연도"
+              placeholder="수강연도"
+              inputMode="numeric"
+              maxLength={4}
+              value={row.completionYear}
+              onChange={(event) =>
+                updateTransferDraft(row.key, {
+                  completionYear: event.target.value.replace(/\D/g, ""),
+                })
+              }
+            />
+            <select
+              aria-label="학점 구분"
+              className="h-9 rounded-md border bg-background px-2"
+              value={row.transferCategory}
+              onChange={(event) =>
+                updateTransferDraft(row.key, {
+                  transferCategory: event.target.value as "전공" | "교양" | "일반",
+                })
+              }
+            >
+              <option value="전공">전공</option>
+              <option value="교양">교양</option>
+              <option value="일반">일반</option>
+            </select>
+            <Input
+              aria-label="학점"
+              placeholder="학점"
+              inputMode="numeric"
+              maxLength={3}
+              value={row.credits}
+              onChange={(event) =>
+                updateTransferDraft(row.key, {
+                  credits: event.target.value.replace(/\D/g, ""),
+                })
+              }
+            />
+            {row.id == null && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  setTransferDrafts((current) =>
+                    current.filter((item) => item.key !== row.key),
+                  )
+                }
+              >
+                제거
+              </Button>
+            )}
+          </div>
+                ))}
+      </div>
+
+      <div ref={afterTransferRef} tabIndex={-1} />
+
+      {isSocialWorker && (
+        <div className="space-y-2 rounded-md border p-3 text-sm">
+          <Button
+            type="button"
+            size="sm"
+            disabled={calculation.isPending}
+            onClick={calculateSocialWorkerPlan}
+          >
+            {calculation.isPending ? "계산 중…" : "사복 자동 설계"}
+          </Button>
+          <p className="text-muted-foreground">
+            첫 학기의 예정 개강월과 학기 구분으로 계산해 학기표를 채웁니다.
+          </p>
+
+          {calculation.isError && (
+            <p role="alert" className="text-destructive">
+              {calculation.error.message}
+            </p>
+          )}
+
+          {calculation.data && (
+            <div className="space-y-1">
+              <p>
+                설계 안전검사 ·{" "}
+                {calculation.data.requiresReview ||
+                calculation.data.semesterPlanningIssues.length > 0
+                  ? "확인 필요"
+                  : "자동 배정 기준 확인 완료"}
+              </p>
+              {calculation.data.semesterPlanningIssues.map((issue, index) => (
+                <p key={index} className="text-muted-foreground">{issue}</p>
+              ))}
+              <p>
+                자격증 신청 예상월 ·{" "}
+                {calculation.data.expectedApplicationDate?.slice(0, 7) ||
+                  "확인 필요"}
+              </p>
+              {calculation.data.degreeApplicationWindow && (
+                <p>
+                  학위 신청 예상 기간 ·{" "}
+                  {calculation.data.degreeApplicationWindow.label}
+                </p>
+              )}
+              <p className="text-muted-foreground">
+                위 결과는 자동 설계를 실행한 시점의 계산값입니다.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!isSocialWorker && (
+        <label className="block space-y-2 rounded-md border p-3 text-sm">
+          <span className="block font-medium">
+            앞으로 수강할 과목은 총 몇 과목인가요?
+          </span>
+          <Input
+            className="w-32"
+            inputMode="numeric"
+            maxLength={3}
+            placeholder="예: 17"
+            value={targetSubjectCount}
+            onChange={(event) =>
+              setTargetSubjectCount(event.target.value.replace(/\D/g, ""))
+            }
+          />
+          <span className="block text-muted-foreground">
+            실습이 필요한 과정은 실습 과목도 포함해 입력해 주세요.
+          </span>
+        </label>
+      )}
+
+      {!isSocialWorker && (
+        <fieldset className="space-y-3 rounded-md border p-3">
+          <legend className="px-1 text-sm font-medium">
+            이번 과정에서 학위 신청도 하시나요?
+          </legend>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={degreeApplication === "required" ? "default" : "outline"}
+              aria-pressed={degreeApplication === "required"}
+              onClick={() => setDegreeApplication("required")}
+            >
+              네, 학위도 신청해요
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant={degreeApplication === "not_required" ? "default" : "outline"}
+              aria-pressed={degreeApplication === "not_required"}
+              onClick={() => {
+                setDegreeApplication("not_required");
+                setDegreeType("");
+              }}
+            >
+              아니요, 학위 신청은 없어요
+            </Button>
+          </div>
+
+          {degreeApplication === "required" && (
+            <label className="block space-y-1 text-sm">
+              <span>학위 유형</span>
+              <select
+                className="block h-9 w-full rounded-md border bg-background px-2 sm:w-56"
+                value={degreeType}
+                onChange={(event) => setDegreeType(event.target.value as typeof degreeType)}
+              >
+                <option value="">학위 유형 선택</option>
+                <option value="associate">전문학사</option>
+<option value="bachelor">학사</option>
+<option value="second_major_associate">타전공 전문학사</option>
+<option value="second_major_bachelor">타전공 학사</option>
+              </select>
+            </label>
+          )}
+        </fieldset>
+      )}
+      {(isSocialWorker ||
+        (degreeApplication !== "" &&
+          (degreeApplication === "not_required" || degreeType !== ""))) && (
+        <>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-medium">예정 학기표</h3>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={rows.length >= 20}
+          onClick={() => {
+            const row = makeInitialDesignSemester(nextKey.current++);
+            setRows((current) => [...current, row]);
+          }}
+        >
+          + 학기 추가
+        </Button>
+      </div>
+
+      {isError && (
+        <div role="alert" className="flex items-center gap-2 text-sm">
+          <span>교육원 목록을 불러오지 못했습니다.</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void refetch()}
+          >
+            다시 불러오기
+          </Button>
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-md border">
+        <table className="w-full min-w-[790px] text-sm">
+          <thead className="bg-muted text-left">
+            <tr>
+              {["수강 순서", "예정 개강월", "학기 구분", "예정 교육원", "과목수", "수강료", "관리"].map(
+                (label) => (
+                  <th key={label} scope="col" className="px-2 py-2">
+                    {label}
+                  </th>
+                ),
+              )}
+            </tr>
+          </thead>
+
+          <tbody>
+            {rows.map((row, index) => {
+              const options = getAcademicSemesterOptions(row.plannedMonth);
+              const label = `${index + 1}학기`;
+
+              return (
+                <tr key={row.key} className="border-t">
+                  <th scope="row" className="whitespace-nowrap px-2 py-2 text-left">
+                    {label}
+                  </th>
+
+                  <td className="p-2">
+                    <Input
+                      type="month"
+                      min="2000-01"
+                      max="2099-12"
+                      aria-label={`${label} 예정 개강월`}
+                      value={row.plannedMonth}
+                      onChange={(event) => {
+                        const plannedMonth = event.target.value;
+                        const nextOptions = getAcademicSemesterOptions(plannedMonth);
+
+                        updateRow(row.key, {
+                          plannedMonth,
+                          semesterLabel: nextOptions.includes(row.semesterLabel)
+                            ? row.semesterLabel
+                            : nextOptions.length === 1
+                              ? nextOptions[0]
+                              : "",
+                        });
+                      }}
+                    />
+                  </td>
+
+                  <td className="p-2">
+                    <select
+                      className="h-9 w-full rounded-md border bg-background px-2"
+                      aria-label={`${label} 학기 구분`}
+                      value={row.semesterLabel}
+                      disabled={options.length === 0}
+                      onChange={(event) =>
+                        updateRow(row.key, { semesterLabel: event.target.value })
+                      }
+                    >
+                      <option value="">학기 선택</option>
+                      {options.map((option) => (
+                        <option key={option} value={option}>{option}</option>
+                      ))}
+                    </select>
+                  </td>
+
+                  <td className="p-2">
+                    <select
+                      className="h-9 w-full rounded-md border bg-background px-2"
+                      aria-label={`${label} 예정 교육원`}
+                      value={row.institutionId}
+                      disabled={isLoading || isError}
+                      onChange={(event) =>
+                        updateRow(row.key, { institutionId: event.target.value })
+                      }
+                    >
+                      <option value="">
+                        {isLoading ? "불러오는 중" : "교육원 선택"}
+                      </option>
+                      {institutions?.filter((institution) => institution.isActive).map(
+                        (institution) => (
+                          <option key={institution.id} value={String(institution.id)}>
+                            {institution.name}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </td>
+
+                  <td className="p-2">
+                    <Input
+                      className="w-16"
+                      inputMode="numeric"
+                      aria-label={`${label} 과목수`}
+                      value={row.subjectCount}
+                      onChange={(event) => {
+                        const subjectCount = event.target.value;
+                        if (/^[0-8]?$/.test(subjectCount)) {
+                          updateRow(row.key, { subjectCount });
+                        }
+                      }}
+                    />
+                  </td>
+
+                  <td className="p-2">
+                    <Input
+                      className="w-32"
+                      inputMode="numeric"
+                      aria-label={`${label} 수강료 총액`}
+                      placeholder="학기 총액"
+                      value={row.tuition ? Number(row.tuition).toLocaleString("ko-KR") : ""}
+                      onChange={(event) => {
+                        const tuition = event.target.value.replace(/,/g, "");
+                        if (/^\d{0,12}$/.test(tuition)) {
+                          updateRow(row.key, { tuition });
+                        }
+                      }}
+                    />
+                  </td>
+
+                  <td className="p-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`${label} 삭제`}
+                      disabled={rows.length === 1}
+                      onClick={() =>
+                        setRows((current) => current.filter((item) => item.key !== row.key))
+                      }
+                    >
+                      삭제
+                    </Button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+            <p className="text-right text-sm font-medium">
+        {isSocialWorker ? (
+  <>총 {totalSubjects}과목</>
+) : !hasValidTargetCount ? (
+  <>총 과목수를 입력해 주세요 · 현재 {totalSubjects}과목 배정</>
+) : (
+  <>
+    {targetCount}과목 중 {totalSubjects}과목 배정 ·{" "}
+    {remainingSubjects > 0
+      ? `${remainingSubjects}과목 남음`
+      : remainingSubjects < 0
+        ? `${Math.abs(remainingSubjects)}과목 초과`
+        : "배정 완료"}
+  </>
+)}
+{" · "}총 수강료 {totalTuition.toLocaleString("ko-KR")}원
+      </p>
+            {!isSocialWorker && canPreviewManualSchedule && (
+        <div className="space-y-1 rounded-md border p-3 text-sm">
+          {manualSchedule.isFetching ? (
+            <p role="status">예상 일정을 계산하는 중입니다.</p>
+          ) : manualSchedule.isError ? (
+            <p role="alert" className="text-destructive">
+              {manualSchedule.error.message}
+            </p>
+          ) : manualSchedule.data ? (
+            <>
+              <p>수업 종료 예정일 · {manualSchedule.data.studyEndDate || "확인 필요"}</p>
+
+              {degreeApplication === "required" ? (
+                <p>
+                  학위 신청 예상 기간 ·{" "}
+                  {manualSchedule.data.degreeApplicationWindow?.label || "확인 필요"}
+                </p>
+              ) : (
+                <p>학위 신청 없음</p>
+              )}
+            </>
+          ) : null}
+        </div>
+      )}
+                            <fieldset className="space-y-3 rounded-md border p-3">
+            <legend className="px-1 text-sm font-medium">
+              이 플랜에 실습이 필요한가요?
+            </legend>
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={practiceSelection === "required" ? "default" : "outline"}
+                aria-pressed={practiceSelection === "required"}
+                onClick={() => setPracticeSelection("required")}
+              >
+                실습 필요
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={practiceSelection === "not_required" ? "default" : "outline"}
+                aria-pressed={practiceSelection === "not_required"}
+                onClick={() => setPracticeSelection("not_required")}
+              >
+                실습 불필요
+              </Button>
+            </div>
+
+            {practiceSelection === "required" && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="space-y-1 text-sm">
+                  <span>실습 예정월</span>
+                  <Input
+                    type="month"
+                    value={practiceDraft.date}
+                    onChange={(event) => {
+                      const date = event.target.value;
+                      const options = getAcademicSemesterOptions(date);
+
+                      setPracticeDraft((previous) => ({
+                        ...previous,
+                        date,
+                        semesterLabel: options.length === 1 ? options[0] : "",
+                      }));
+                    }}
+                  />
+                </label>
+
+                <label className="space-y-1 text-sm">
+                  <span>실습 학기 구분</span>
+                  <select
+                    className="block h-9 w-full rounded-md border bg-background px-2"
+                    value={practiceDraft.semesterLabel}
+                    disabled={!practiceDraft.date}
+                    onChange={(event) => setPracticeDraft((previous) => ({
+                      ...previous,
+                      semesterLabel: event.target.value,
+                    }))}
+                  >
+                    <option value="">학기 선택</option>
+                    {getAcademicSemesterOptions(practiceDraft.date).map((label) => (
+                      <option key={label} value={label}>{label}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="space-y-1 text-sm">
+                  <span>실습시간 (선택)</span>
+                  <select
+                    className="block h-9 w-full rounded-md border bg-background px-2"
+                    value={practiceDraft.hours}
+                    onChange={(event) => setPracticeDraft((previous) => ({
+                      ...previous,
+                      hours: event.target.value as typeof previous.hours,
+                    }))}
+                  >
+                    <option value="">미입력</option>
+                    <option value="120">120시간</option>
+                    <option value="160">160시간</option>
+                    <option value="240">240시간</option>
+                  </select>
+                </label>
+
+                <label className="space-y-1 text-sm">
+                  <span>실습 주소 (선택)</span>
+                  <Input
+                    value={practiceDraft.address}
+                    maxLength={500}
+                    onChange={(event) => setPracticeDraft((previous) => ({
+                      ...previous,
+                      address: event.target.value,
+                    }))}
+                  />
+                </label>
+              </div>
+            )}
+          </fieldset>
+
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              disabled={
+                                practiceSelection === "" ||
+                !subjectAllocationMatches ||
+                saveDesign.isPending ||
+                calculation.isPending
+              }
+              onClick={saveInitialPlan}
+            >
+              {saveDesign.isPending ? "저장 중…" : "플랜 저장"}
+            </Button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -479,8 +1495,9 @@ function StudentInlineRow({
   rowNum,
   isAdmin,
   userMap,
-  onBlur,
-  onDetail,
+onBlur,
+onDesign,
+onDetail,
   handlePhoneInput,
 }: {
   item: any;
@@ -488,7 +1505,8 @@ function StudentInlineRow({
   isAdmin: boolean;
   userMap: Map<number, string>;
   onBlur: (id: number, field: string, value: string) => void;
-  onDetail: (id: number) => void;
+onDesign: (id: number) => void;
+onDetail: (id: number) => void;
   handlePhoneInput: (v: string) => string;
 }) {
   const isCompleted = isClosedStatus(item.status);
@@ -600,6 +1618,19 @@ const displayStatus =
 
       <td className="px-1 py-0.5">
   <div className="flex items-center gap-0.5">
+{Number(item.canCreateInitialDesign) === 1 && (
+  <Button
+    type="button"
+    variant="ghost"
+    size="icon"
+    className="h-7 w-7"
+    title="플랜 설계"
+    aria-label="플랜 설계"
+    onClick={() => onDesign(item.id)}
+  >
+    <ClipboardList className="h-3.5 w-3.5" />
+  </Button>
+)}
     <button
       className="p-1 hover:bg-muted rounded transition-colors"
       onClick={() => onDetail(item.id)}

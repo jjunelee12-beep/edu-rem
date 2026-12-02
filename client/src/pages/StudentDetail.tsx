@@ -368,6 +368,16 @@ additionalQualificationKeys:
 });
 
 const { data: semesters } = trpc.semester.list.useQuery({ studentId });
+const plannedSemestersWithCount = (semesters ?? []).filter(
+  (semester) => semester.plannedSubjectCount != null,
+);
+
+const plannedTotalSubjectCount = plannedSemestersWithCount.length
+  ? plannedSemestersWithCount.reduce(
+      (sum, semester) => sum + Number(semester.plannedSubjectCount ?? 0),
+      0,
+    )
+  : null;
   const { data: plan } = trpc.plan.get.useQuery({ studentId });
   const { data: allUsers } = trpc.users.list.useQuery();
   const { data: institutionList } = trpc.educationInstitution.list.useQuery();
@@ -1963,6 +1973,44 @@ const administrativeCourseKey =
 const isSocialWorkerAdministrative =
   administrativeCourseKey ===
   "social_worker_2";
+
+const plannedCourseKey = String(plan?.desiredCourse || student?.course || "")
+  .replace(/\s/g, "");
+
+const isSocialWorkerPlan =
+  isSocialWorkerAdministrative ||
+  plannedCourseKey === "사복" ||
+  plannedCourseKey === "사회복지사2급";
+
+const savedDegreeApplication = qualificationOverride?.degreeApplicationOverride;
+
+const manualScheduleRows = (semesters ?? []).map((semester) => {
+  const month = String(semester.plannedMonth ?? "").replace(/-/g, "");
+
+  return {
+    plannedMonth: `${month.slice(0, 4)}-${month.slice(4, 6)}`,
+    semesterLabel: String(semester.semesterLabel ?? ""),
+  };
+});
+
+const canPreviewSavedManualSchedule =
+  Boolean(plan) &&
+  !isSocialWorkerPlan &&
+  savedDegreeApplication === "required" &&
+  manualScheduleRows.length > 0 &&
+  manualScheduleRows.every(
+    (row) =>
+      /^20\d{2}-(0[1-9]|1[0-2])$/.test(row.plannedMonth) &&
+      /^20\d{2}년 [12]학기$/.test(row.semesterLabel),
+  );
+
+const savedManualSchedule = trpc.plan.previewManualSchedule.useQuery(
+  {
+    requiresDegreeApplication: true,
+    semesters: manualScheduleRows,
+  },
+  { enabled: canPreviewSavedManualSchedule },
+);
 
 const requiredMajorTarget =
   Number(
@@ -5063,7 +5111,8 @@ disabled={isReadOnly}
     <p>
   <span className="font-medium">희망과정:</span> {plan.desiredCourse || "-"} ·{" "}
   <span className="font-medium">최종학력:</span> {plan.finalEducation || "-"} ·{" "}
-  <span className="font-medium">이론 과목:</span> {plan.totalTheorySubjects ?? "-"}과목 ·{" "}
+ <span className="font-medium">총 과목수:</span>{" "}
+{plannedTotalSubjectCount != null ? `${plannedTotalSubjectCount}과목` : "-"} ·{" "}
   {ENABLE_PLAN_REQUIREMENT && (
   <>
     <span className="font-medium">전공필수:</span> {(plan as any)?.requiredMajorCount ?? 0} ·{" "}
@@ -5247,6 +5296,10 @@ disabled={isReadOnly}
               <div>
                 <span className="font-medium">실습 예정일:</span>{" "}
                 {row.practiceDate || plan.practiceDate || "-"}
+              <div>
+                <span className="font-medium">학기 구분:</span>{" "}
+                {row.practiceSemesterLabel || "-"}
+              </div>
               </div>
 
               <div className="md:col-span-2">
@@ -5920,6 +5973,50 @@ onKeyDown={(e) =>
               })
             )}
           </div>
+
+          {plan && (
+            <section className="mb-4 space-y-2 rounded-lg border bg-muted/30 p-4 text-sm">
+              <h3 className="font-semibold">설계 결과</h3>
+
+              {isSocialWorkerPlan ? (
+                <>
+                  <p>
+                    설계 안전검사 ·{" "}
+                    {administrativeSummaryLoading
+                      ? "확인 중"
+                      : !administrativeRiskSummary
+                        ? "확인 필요"
+                        : administrativeRiskSummary.riskLevel === "danger"
+                          ? "위험"
+                          : administrativeRiskSummary.riskLevel === "warning"
+                            ? "주의"
+                            : "현재 확인된 이상 없음"}
+                  </p>
+                  <p>
+                    자격증 신청 예상월 ·{" "}
+                    {administrativeTimeline?.qualification?.earliestEstimatedDate
+                      ?.slice(0, 7) || "계산에 필요한 일정 확인"}
+                  </p>
+                  {administrativeTimeline?.degree?.applicationWindow?.label && (
+                    <p>
+                      학위 신청 예상 기간 ·{" "}
+                      {administrativeTimeline.degree.applicationWindow.label}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p>
+                  학위 신청 예상 기간 ·{" "}
+                  {qualificationOverrideLoading || savedManualSchedule.isFetching
+                    ? "확인 중"
+                    : savedDegreeApplication === "not_required"
+                      ? "학위 신청 없음"
+                      : savedManualSchedule.data?.degreeApplicationWindow?.label ||
+                        "학위 신청 여부 또는 예정 학기표 확인"}
+                </p>
+              )}
+            </section>
+          )}
 
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-3 flex-wrap">

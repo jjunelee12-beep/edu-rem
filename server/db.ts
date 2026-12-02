@@ -28474,7 +28474,33 @@ if (normalizedAssigneeIds.length > 0) {
 }
 
   const [rows] = await db.execute(sql`
-  SELECT s.*,
+    SELECT s.*,
+    (
+      NOT EXISTS (
+        SELECT 1
+        FROM plans p
+        WHERE p.studentId = s.id
+          AND p.organizationId = s.organizationId
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM semesters sem
+        WHERE sem.studentId = s.id
+          AND sem.organizationId = s.organizationId
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM plan_semesters ps
+        WHERE ps.studentId = s.id
+          AND ps.organizationId = s.organizationId
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM practice_support_requests psr
+        WHERE psr.studentId = s.id
+          AND psr.organizationId = s.organizationId
+      )
+    ) AS canCreateInitialDesign,
     COALESCE(
       (SELECT SUM(sem.plannedAmount)
        FROM semesters sem
@@ -29834,7 +29860,307 @@ export async function upsertPlan(data: InsertPlan) {
   }
 }
 
+export async function saveInitialStudentPlanDesign(input: {
+  organizationId: number;
+  studentId: number;
+  actorId: number;
+  canManageStudents: boolean;
+  desiredCourse: string;
+  finalEducation: string;
+  degreeSelection?: {
+    courseKey: string;
+    application: "required" | "not_required";
+    track?:
+      | "none"
+      | "associate"
+      | "bachelor"
+      | "second_major_associate"
+      | "second_major_bachelor";
+  };
+  hasPractice: boolean;
+    practice?: {
+    hours?: 120 | 160 | 240;
+    date: string;
+    semesterLabel: string;
+    address?: string;
+  };
+  transferSubjects?: Array<{
+    id?: number;
+    subjectName: string;
+    completionYear: number;
+    transferCategory: "전공" | "교양" | "일반";
+    credits: number;
+  }>;
+  plannedSemesters: Array<{
+    semesterLabel: string;
+    plannedMonth: string;
+    plannedInstitutionId: number;
+    plannedSubjectCount: number;
+    plannedAmount: number;
+  }>;
+}) {
+  const database = await getDb();
 
+  if (!database) {
+    throwAppError(
+      ERROR_CODES.INTERNAL_SERVER_ERROR,
+      "DB에 연결할 수 없습니다.",
+      500,
+    );
+  }
+
+  const { organizationId, studentId } = input;
+
+  return database.transaction(async (tx) => {
+    const [student] = await tx
+           .select()
+      .from(students)
+      .where(
+        and(
+          eq(students.organizationId, organizationId),
+          eq(students.id, studentId),
+          sql`${students.deletedAt} IS NULL`,
+        ),
+      )
+      .limit(1)
+      .for("update");
+
+    if (!student) {
+      throwAppError(ERROR_CODES.DATA_NOT_FOUND, "학생을 찾을 수 없습니다.", 404);
+    }
+
+    if (!input.canManageStudents && student.assigneeId !== input.actorId) {
+      throwAppError(ERROR_CODES.PERMISSION_DENIED, "권한이 없습니다.", 403);
+    }
+
+    const [existingPlan] = await tx
+      .select({ id: plans.id })
+      .from(plans)
+      .where(and(eq(plans.organizationId, organizationId), eq(plans.studentId, studentId)))
+      .limit(1)
+      .for("update");
+
+    const [existingSemester] = await tx
+      .select({ id: semesters.id })
+      .from(semesters)
+      .where(and(eq(semesters.organizationId, organizationId), eq(semesters.studentId, studentId)))
+      .limit(1)
+      .for("update");
+
+    const [existingSubject] = await tx
+      .select({ id: planSemesters.id })
+      .from(planSemesters)
+      .where(and(eq(planSemesters.organizationId, organizationId), eq(planSemesters.studentId, studentId)))
+      .limit(1)
+      .for("update");
+
+    const [existingPractice] = await tx
+      .select({ id: practiceSupportRequests.id })
+      .from(practiceSupportRequests)
+      .where(
+        and(
+          eq(practiceSupportRequests.organizationId, organizationId),
+          eq(practiceSupportRequests.studentId, studentId),
+        ),
+      )
+      .limit(1)
+      .for("update");
+
+    if (existingPlan || existingSemester || existingSubject || existingPractice) {
+      throwAppError(
+        ERROR_CODES.INVALID_REQUEST,
+        "이미 등록된 설계가 있습니다. 학생 상세에서 수정해 주세요.",
+        409,
+      );
+    }
+
+    const institutionIds = [
+      ...new Set(input.plannedSemesters.map((row) => row.plannedInstitutionId)),
+    ];
+
+    const institutions = await tx
+      .select({ id: educationInstitutions.id, name: educationInstitutions.name })
+      .from(educationInstitutions)
+      .where(
+        and(
+          eq(educationInstitutions.organizationId, organizationId),
+          eq(educationInstitutions.isActive, true),
+          inArray(educationInstitutions.id, institutionIds),
+        ),
+      );
+
+    if (institutions.length !== institutionIds.length) {
+      throwAppError(
+        ERROR_CODES.INVALID_REQUEST,
+        "CRM에 등록된 활성 교육원을 선택해 주세요.",
+        400,
+      );
+    }
+
+    const institutionNames = new Map(institutions.map(({ id, name }) => [id, name]));
+
+    const transferRows = input.transferSubjects ?? [];
+
+    if (transferRows.length > 0) {
+      const transferScope = and(
+        eq(transferSubjects.organizationId, organizationId),
+        eq(transferSubjects.studentId, studentId),
+      );
+
+      const existingTransfers = await tx
+        .select({
+          id: transferSubjects.id,
+          sortOrder: transferSubjects.sortOrder,
+          transferCategory: transferSubjects.transferCategory,
+        })
+        .from(transferSubjects)
+        .where(transferScope)
+        .for("update");
+
+      const existingById = new Map(
+        existingTransfers.map((row) => [row.id, row]),
+      );
+      const additions = transferRows.filter((row) => row.id == null);
+
+      if (existingTransfers.length + additions.length > 100) {
+        throwAppError(
+          ERROR_CODES.INVALID_REQUEST,
+          "이전 이수과목은 학생당 최대 100과목까지 등록할 수 있습니다.",
+          400,
+        );
+      }
+
+      for (const row of transferRows) {
+        if (row.id == null) continue;
+
+        const existing = existingById.get(row.id);
+        if (!existing) {
+          throwAppError(
+            ERROR_CODES.INVALID_REQUEST,
+            "이전 이수과목 목록이 변경됐습니다. 다시 불러와 주세요.",
+            409,
+          );
+        }
+
+        await tx
+          .update(transferSubjects)
+          .set({
+            subjectName: row.subjectName,
+            completionYear: row.completionYear,
+            transferCategory: row.transferCategory,
+            credits: row.credits,
+            ...(existing.transferCategory !== row.transferCategory
+              ? {
+                  transferRequirementType:
+                    row.transferCategory === "전공" ? null : row.transferCategory,
+                }
+              : {}),
+          })
+          .where(and(transferScope, eq(transferSubjects.id, row.id)));
+      }
+
+      if (additions.length > 0) {
+        const lastSortOrder = existingTransfers.reduce(
+          (max, row) => Math.max(max, row.sortOrder),
+          0,
+        );
+
+        await tx.insert(transferSubjects).values(
+          additions.map((row, index) => ({
+            organizationId,
+            studentId,
+            subjectName: row.subjectName,
+            completionYear: row.completionYear,
+            transferCategory: row.transferCategory,
+            transferRequirementType:
+              row.transferCategory === "전공" ? null : row.transferCategory,
+            credits: row.credits,
+            sortOrder: lastSortOrder + index + 1,
+          })),
+        );
+      }
+    }
+
+    await tx.insert(plans).values({
+      organizationId,
+      studentId,
+      desiredCourse: input.desiredCourse,
+      finalEducation: input.finalEducation,
+      totalTheorySubjects: input.plannedSemesters.reduce(
+        (sum, row) => sum + row.plannedSubjectCount,
+        0,
+      ),
+            hasPractice: input.hasPractice,
+      practiceHours: input.practice?.hours,
+      practiceDate: input.practice?.date,
+    });
+
+    await tx.insert(semesters).values(
+      input.plannedSemesters.map((row, index) => ({
+        organizationId,
+        studentId,
+        semesterOrder: index + 1,
+        semesterLabel: row.semesterLabel,
+        plannedMonth: row.plannedMonth.replace("-", ""),
+        plannedInstitutionId: row.plannedInstitutionId,
+        plannedInstitution: institutionNames.get(row.plannedInstitutionId),
+        plannedSubjectCount: row.plannedSubjectCount,
+        plannedAmount: String(row.plannedAmount),
+      })),
+    );
+
+    if (input.hasPractice && input.practice) {
+      const studentInfo = decryptStudentPersonalData(student);
+      const clientName = String(studentInfo.clientName ?? "").trim();
+      const phone = String(studentInfo.phone ?? "").replace(/\D/g, "");
+
+      if (!clientName || !phone) {
+        throwAppError(
+          ERROR_CODES.INVALID_REQUEST,
+          "실습 정보를 저장하려면 학생 이름과 연락처를 확인해 주세요.",
+          400,
+        );
+      }
+
+      const practiceData = preparePracticeSupportPersonalData({
+        organizationId,
+        studentId,
+        assigneeId: student.assigneeId,
+        course: input.desiredCourse,
+        clientName,
+        phone,
+        practiceSemesterLabel: input.practice.semesterLabel,
+        practiceHours: input.practice.hours ?? null,
+        practiceDate: input.practice.date,
+        inputAddress: input.practice.address || null,
+      });
+
+      await tx.insert(practiceSupportRequests).values(practiceData);
+    }
+
+    if (input.degreeSelection) {
+      const { courseKey, application, track } = input.degreeSelection;
+      const degreeValues = {
+        degreeApplicationOverride: application,
+        degreeTrackType: track ?? null,
+        updatedBy: input.actorId,
+      };
+
+      await tx
+        .insert(studentQualificationOverrides)
+        .values({
+          organizationId,
+          studentId,
+          courseKey,
+          ...degreeValues,
+          createdBy: input.actorId,
+        })
+        .onDuplicateKeyUpdate({ set: degreeValues });
+    }
+
+    return { studentId };
+  });
+}
 
 export async function createInitialStudentSemesterPlan(params: {
   organizationId: number;
