@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import "./SocialWorkerAcquisitionGuidePage.css";
 
@@ -69,24 +69,40 @@ function AcademicScreens() {
 }
 
 export default function SocialWorkerAcquisitionGuidePage() {
+  const guideRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const guide = guideRef.current;
+    if (!guide || !window.IntersectionObserver ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("guide-visible");
+        observer.unobserve(entry.target);
+      }
+    }, { threshold: 0.07 });
+
+    const sections = guide.querySelectorAll(".slide");
+    for (const section of sections) {
+      if (section.getBoundingClientRect().top < window.innerHeight) {
+        section.classList.add("guide-visible");
+      } else {
+        observer.observe(section);
+      }
+    }
+    guide.classList.add("guide-motion");
+    return () => {
+      observer.disconnect();
+      guide.classList.remove("guide-motion");
+    };
+  }, []);
+
   return (
-    <main className="welfare-acquisition-guide">
-      <header className="guide-logo">
-        <img src="/images/employment-center/social-welfare-og.png" alt="사회복지 통합지원센터" />
-      </header>
-      <nav className="guide-menu" aria-label="취득 가이드 목차">
-        <a href="#guide-overview">소개</a>
-        <a href="#guide-requirements">취득 절차</a>
-        <a href="#guide-handoff">피해 예방</a>
-        <a href="#guide-academic">학사관리</a>
-        <a href="#guide-practicum">실습</a>
-        <a href="#guide-career">취업</a>
-        <a href="#guide-press">언론보도</a>
-        <a href="#guide-start">시작 시기</a>
-        <a href="#guide-benefits">등록 혜택</a>
-      </nav>
+    <main className="welfare-acquisition-guide" ref={guideRef}>
 <section id="guide-overview" className="slide">
-<div className="hero"><img src="/images/employment-center/acquisition-guide/01-intro.webp" width={762} height={506} alt="" fetchPriority="high" /><div className="overlay"><span>보건복지부 소관 국가자격</span><h1>사회복지사 2급,<br /><span className="headline-accent">모든 과정을 한눈에.</span></h1><p>수업부터 자격증 신청, 취업 준비까지.</p></div></div><div className="panel"><div className="support"><strong>사회복지사 2급은 어떤 자격인가요?</strong><p>대학이나 학점은행제에서 학력·교과목 요건을 갖춘 뒤, 사회복지사협회를 통해 자격증을 신청해 발급받을 수 있어요.</p></div></div>
+<div className="hero"><img src="/images/employment-center/acquisition-guide/01-intro.webp" width={762} height={506} alt="" fetchPriority="high" /><div className="overlay"><div className="guide-brand"><img src="/images/employment-center/social-welfare-symbol-only.png" width={32} height={32} alt="" /><strong>사회복지 통합지원센터</strong></div><span>보건복지부 소관 국가자격</span><h1>사회복지사 2급,<br /><span className="headline-accent">모든 과정을 한눈에.</span></h1><p>수업부터 자격증 신청, 취업 준비까지.</p></div></div><div className="panel"><div className="support"><strong>사회복지사 2급은 어떤 자격인가요?</strong><p>대학이나 학점은행제에서 학력·교과목 요건을 갖춘 뒤, 사회복지사협회를 통해 자격증을 신청해 발급받을 수 있어요.</p></div></div>
 </section>
 <section id="guide-requirements" className="slide">
 <div className="hero"><img src="/images/employment-center/acquisition-guide/02-four-steps.webp" width={762} height={506} alt="" loading="lazy" decoding="async" /><div className="overlay"><span>학점은행제 취득 공통 기준</span><h2>교육기관이 달라도<br /><span className="headline-accent">필수 절차는 같아요.</span></h2><p>이론 · 실습 · 행정절차 · 자격증 신청</p></div></div><div className="panel"><div className="tiles"><div><b>01　이론 수업</b><small>필요한 교과목 이수</small></div><div><b>02　현장실습</b><small>실습 요건 충족</small></div><div><b>03　행정절차</b><small>학습자등록 · 학점인정 · 학위신청(해당자)</small></div><div><b>04　자격증 신청</b><small>사회복지사협회를 통해 신청</small></div></div><div className="support"><strong>수강할 과목의 평가인정 여부부터 확인하세요.</strong><p>평가인정 과목을 수강하더라도 개인별 설계와 일정 관리 과정에서는 누락이 생길 수 있어요.</p></div></div>

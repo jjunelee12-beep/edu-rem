@@ -273,6 +273,8 @@ function PublicRouter() {
   path="/portal/:slug"
   component={StudentPortalPage}
 />
+<Route path="/consultation" component={ConsultationPage} />
+
 <Route
   path="/employment-center/acquisition-guide"
   component={SocialWorkerAcquisitionGuidePage}
