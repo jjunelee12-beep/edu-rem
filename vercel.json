@@ -12,7 +12,22 @@
       "permanent": false
     }
   ],
-  "rewrites": [
+    "rewrites": [
+    {
+      "source": "/employment-center/acquisition-guide",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?welfareon\\.kr"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(kakaotalk-scrap|facebookexternalhit|Twitterbot|Slackbot).*"
+        }
+      ],
+      "destination": "https://edu-crm-api-production.up.railway.app/og/employment-center?site=welfareon&section=acquisitionGuide"
+    },
     {
       "source": "/employment-center",
       "has": [

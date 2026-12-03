@@ -52,6 +52,8 @@ import PublicStaffTeamPage from "@/pages/PublicStaffTeamPage";
 import StudentPortalPage from "@/pages/StudentPortalPage";
 import PracticeApplication from "@/pages/PracticeApplication";
 import EmploymentCenterPage from "@/pages/EmploymentCenterPage";
+import EmploymentCenterPage from "@/pages/EmploymentCenterPage";
+import SocialWorkerAcquisitionGuidePage from "@/pages/SocialWorkerAcquisitionGuidePage";
 import PracticeSupportPage from "@/pages/PracticeSupportPage";
 import PracticeSupportApplication from "@/pages/PracticeSupportApplication";
 import PortalManagementPage from "@/pages/PortalManagementPage";
@@ -271,7 +273,10 @@ function PublicRouter() {
   path="/portal/:slug"
   component={StudentPortalPage}
 />
-<Route path="/consultation" component={ConsultationPage} />
+<Route
+  path="/employment-center/acquisition-guide"
+  component={SocialWorkerAcquisitionGuidePage}
+/>
 <Route
   path="/employment-center"
   component={EmploymentCenterPage}
@@ -754,6 +759,7 @@ location === "/social-welfare-news" ||
 location.startsWith("/social-welfare-news/") ||
 location === "/consultation" ||
 location === "/employment-center" ||
+location === "/employment-center/acquisition-guide" ||
 location === "/practice-support" ||
 location === "/practice-support/apply" ||
   location.startsWith("/form/") ||

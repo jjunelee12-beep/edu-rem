@@ -5855,6 +5855,14 @@ app.get("/og/employment-center", (req, res) => {
   let description =
     "자격증 신청 예상일부터 일자리, 실습기관, 급여·호봉, 진로·성향 테스트까지 사회복지의 모든 정보를 한곳에서 확인하세요.";
 
+   // 사회복지사 2급 취득 가이드
+  if (section === "acquisitionGuide") {
+    targetUrl = `${origin}/employment-center/acquisition-guide`;
+    imageUrl = `${imageBase}/og-acquisition-guide.png`;
+    title = "사회복지사 2급, 모든 과정 한눈에 보기";
+    description = "수업·실습부터 자격증 신청과 취업 준비까지 한눈에 확인하세요.";
+  }
+
   // 자격증 신청 예상일
   if (section === "certificate") {
     targetUrl =
