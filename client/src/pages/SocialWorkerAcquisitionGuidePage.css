@@ -85,8 +85,7 @@
 .welfare-acquisition-guide .quote-card figcaption strong, .welfare-acquisition-guide .quote-card cite{display:block}
 .welfare-acquisition-guide .quote-card figcaption strong{color:#d2e9ff}
 .welfare-acquisition-guide .quote-card cite{font-size:.8rem;font-style:normal;color:#b9d0ee;margin-top:4px}
-.welfare-acquisition-guide /* Centered photo typography and offer accents. */
-.hero{align-items:center;text-align:center}
+.welfare-acquisition-guide .hero{align-items:center;text-align:center}
 .welfare-acquisition-guide .hero::after{background:radial-gradient(ellipse at center,#071b3bc9 0%,#071b3b86 55%,#071b3b44 100%),linear-gradient(0deg,#05132c82,transparent 55%)}
 .welfare-acquisition-guide .overlay{width:100%;padding:26px clamp(16px,5.5vw,31px);margin:auto;text-shadow:0 2px 8px #041024a3}
 .welfare-acquisition-guide .overlay>span{display:inline-block;padding:5px 11px;border:1px solid #daeaff94;background:#0d2e5b6e;border-radius:99px;letter-spacing:.035em;line-height:1.35}
@@ -186,3 +185,70 @@
   .welfare-acquisition-guide .hero,
   .welfare-acquisition-guide .hero.portrait-hero { min-height: 245px; }
 }
+
+/* Mobile presentation layout with native page scrolling. */
+.welfare-acquisition-guide {
+  max-width: 600px;
+  background: #eaf1fa;
+  padding-inline: clamp(10px, 3vw, 18px);
+}
+.welfare-acquisition-guide .guide-menu {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 7px;
+  margin: 0 0 14px;
+  background: #fff;
+  border: 1px solid #d6e3f1;
+  border-radius: 13px;
+  box-shadow: 0 4px 10px #17365a12;
+  scrollbar-width: none;
+}
+.welfare-acquisition-guide .guide-menu::-webkit-scrollbar { display: none; }
+.welfare-acquisition-guide .guide-menu a {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+  padding-inline: 11px;
+  border-radius: 9px;
+  color: #15437c;
+  background: #edf5ff;
+  text-decoration: none;
+  font-size: .82rem;
+  font-weight: 780;
+}
+.welfare-acquisition-guide .guide-menu a:hover,
+.welfare-acquisition-guide .guide-menu a:focus-visible { color: #fff; background: #0758ce; }
+.welfare-acquisition-guide .slide {
+  position: relative;
+  scroll-margin-top: 76px;
+  margin-bottom: 20px;
+  overflow: clip;
+  box-shadow: 0 4px 0 #d4e1f1, 0 9px 0 -3px #e2eaf5;
+}
+.welfare-acquisition-guide .slide:target { outline: 2px solid #5996ed; outline-offset: 2px; }
+.welfare-acquisition-guide .hero,
+.welfare-acquisition-guide .hero.portrait-hero {
+  min-height: 0;
+  align-items: center;
+  aspect-ratio: 4 / 3;
+}
+.welfare-acquisition-guide .portrait-hero .overlay { align-self: center; }
+.welfare-acquisition-guide .overlay h1,
+.welfare-acquisition-guide .overlay h2 {
+  font-size: clamp(1.54rem, 6.1vw, 2.38rem);
+  line-height: 1.21;
+}
+.welfare-acquisition-guide .panel {
+  margin: 0;
+  padding: 16px clamp(12px, 4.5vw, 23px) 20px;
+}
+.welfare-acquisition-guide .panel .support,
+.welfare-acquisition-guide .case-story dl { margin-inline-start: clamp(3px, 1.7vw, 8px); }
+.welfare-acquisition-guide .case-example,
+.welfare-acquisition-guide .press-feature { box-shadow: 0 3px 0 #dce8f7; }
+.welfare-acquisition-guide .capture-panel[hidden] { display: none; }

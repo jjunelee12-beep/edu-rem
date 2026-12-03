@@ -5858,7 +5858,7 @@ app.get("/og/employment-center", (req, res) => {
    // 사회복지사 2급 취득 가이드
   if (section === "acquisitionGuide") {
     targetUrl = `${origin}/employment-center/acquisition-guide`;
-    imageUrl = `${imageBase}/og-acquisition-guide.png`;
+    imageUrl = `${imageBase}/acquisition-guide/og-acquisition-guide.png`;
     title = "사회복지사 2급, 모든 과정 한눈에 보기";
     description = "수업·실습부터 자격증 신청과 취업 준비까지 한눈에 확인하세요.";
   }
