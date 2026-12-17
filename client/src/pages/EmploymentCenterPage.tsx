@@ -66,6 +66,12 @@ const CENTER_LOGO =
   "/images/employment-center/social-welfare-logo.png";
 const CENTER_SYMBOL = "/images/employment-center/social-welfare-symbol-only.png";
 const SESSION_KEY = "withone-employment-session";
+
+const EMPLOYMENT_REPORT_NUMBER =
+  "J1205020260016(서울북부 제2026-16호)";
+
+const WAGE_ARREARS_URL =
+  "https://www.moel.go.kr/info/defaulter/defaulterList.do";
 const SUPPORT_PORTAL_SLUG = "with-one";
 
 const SUPPORT_PORTAL_TOKEN_KEY =
@@ -3856,6 +3862,8 @@ setPracticeView("map");
 
 function ComparePage(){return <SectionShell><p className="text-sm text-slate-600">학습관리 서비스를 선택할 때 확인해야 할 항목입니다. 특정 기관의 실제 제공 여부는 상담 전에 확인하세요.</p>{[["학사일정","개인별 수업·실습·행정 일정 확인"],["과목 누락 예방","필수·선택 과목 및 기존 이수내역 검토"],["실습 준비","선이수 요건·실습기관·실습 예정월 확인"],["행정절차","학습자등록·학점인정·학위신청 안내"],["자격증 신청","예상 신청시기와 협회 신청절차 확인"],["학생 포털","학생이 직접 진행상황을 조회할 수 있는지"]].map(([a,b])=><div key={a} className="rounded-xl border bg-white p-4"><p className="font-bold">{a}</p><p className="mt-1 text-xs text-slate-500">{b}</p></div>)}</SectionShell>}
 export default function EmploymentCenterPage(){
+
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 const isConsultationEmbed = (() => {
   const params = new URLSearchParams(window.location.search);
 
@@ -4430,14 +4438,583 @@ go(c.key);
 {/* 상담 및 SNS 채널 */}
 <SocialWelfareSocialLinks />
 
-  {/* 저작권 */}
-  <div className="mt-4 border-t border-slate-200 py-3">
+    {/* 직업정보제공사업 신고정보 및 정책 */}
+  <div className="mt-4 space-y-3 border-t border-slate-200 py-4">
+
+    {/* 직업정보제공사업 신고번호 */}
+    <div className="space-y-1">
+      <p className="text-[11px] font-bold text-slate-700">
+        직업정보제공사업 신고번호
+      </p>
+
+      <p className="break-words text-[11px] leading-5 text-slate-600">
+        {EMPLOYMENT_REPORT_NUMBER}
+      </p>
+    </div>
+
+    {/* 개인정보처리방침 및 체불사업주 명단 */}
+    <div className="flex flex-wrap items-center gap-2">
+
+      <button
+        type="button"
+        onClick={() => setPrivacyOpen(true)}
+        className="text-[11px] font-bold text-slate-700 hover:text-blue-600"
+      >
+        개인정보처리방침
+      </button>
+
+      <span className="text-[10px] text-slate-300">
+        |
+      </span>
+
+      <a
+        href={WAGE_ARREARS_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-blue-600"
+      >
+        체불사업주 명단 조회
+        <ExternalLink size={11} />
+      </a>
+
+    </div>
+
+    {/* 저작권 */}
     <p className="text-[9px] text-slate-400">
       © 2026 사회복지 통합지원센터. All rights reserved.
     </p>
+
   </div>
 
 </footer>
+<Dialog open={privacyOpen} onOpenChange={setPrivacyOpen}>
+  <DialogContent
+    className="max-h-[88dvh] w-[calc(100%-24px)] max-w-[640px] overflow-y-auto rounded-2xl p-0"
+  >
+    <DialogHeader className="border-b border-slate-200 px-6 pb-5 pt-6">
+      <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50">
+        <ShieldCheck size={24} className="text-blue-600" />
+      </div>
+
+      <DialogTitle className="text-xl font-black text-slate-900">
+        개인정보처리방침
+      </DialogTitle>
+
+      <DialogDescription className="text-xs leading-5 text-slate-500">
+        사회복지 통합지원센터 개인정보 보호 및 처리에 관한 정책
+      </DialogDescription>
+
+      <p className="pt-2 text-[11px] text-slate-400">
+        시행일 : 2026년 12월 17일
+      </p>
+    </DialogHeader>
+
+    <div className="space-y-6 px-6 py-5 text-[13px] leading-6 text-slate-600">
+
+      {/* 개인정보처리방침 소개 */}
+      <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4">
+        <p className="font-bold text-slate-900">
+          이용자의 소중한 개인정보를 보호합니다.
+        </p>
+
+        <p className="mt-2 text-xs leading-6">
+          위드원교육(이하 "회사")은 사회복지 통합지원센터를
+          운영함에 있어 이용자의 개인정보를 중요하게 생각하며,
+          「개인정보 보호법」 및 관련 법령에 따라
+          개인정보를 적법하게 처리하고 보호하기 위해
+          본 개인정보처리방침을 수립합니다.
+        </p>
+      </div>
+
+      {/* 제1조 */}
+      <section>
+        <h3 className="mb-2 font-black text-slate-900">
+          제1조. 개인정보의 처리 목적
+        </h3>
+
+        <p>
+          회사는 다음의 목적을 위하여 개인정보를 처리합니다.
+          처리한 개인정보는 해당 목적 이외의 용도로 이용하지
+          않으며, 이용 목적이 변경되는 경우 관련 법령에 따른
+          필요한 조치를 이행합니다.
+        </p>
+
+        <ol className="mt-2 list-decimal space-y-1 pl-5">
+          <li>기존 등록 회원 확인 및 서비스 이용 권한 관리</li>
+          <li>학습자별 학사관리 및 교육과정 관련 정보 제공</li>
+          <li>사회복지 관련 채용정보 및 실습기관 정보 제공</li>
+          <li>자격증 취득 상담 및 개인별 학습설계 지원</li>
+          <li>이용자 문의 및 민원 처리</li>
+          <li>서비스 부정 이용 방지 및 시스템 운영 관리</li>
+        </ol>
+      </section>
+
+      {/* 제2조 */}
+      <section>
+        <h3 className="mb-2 font-black text-slate-900">
+          제2조. 처리하는 개인정보의 항목
+        </h3>
+
+        <p>
+          회사는 서비스 제공에 필요한 개인정보를
+          처리 목적에 따라 최소한의 범위에서 이용합니다.
+        </p>
+
+        <div className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200">
+
+          {[
+            [
+              "회원 확인",
+              "성명, 휴대전화번호",
+            ],
+            [
+              "학습관리 및 상담",
+              "성명, 연락처, 최종학력, 학습 관련 정보 및 상담 신청 내용",
+            ],
+            [
+              "자격증 취득 일정 분석",
+              "최종학력, 기존 이수과목, 보유학점, 보유 자격증 및 학습 시작 예정일",
+            ],
+            [
+              "채용정보 및 실습기관 검색",
+              "이용자가 입력한 검색 주소 또는 지역 정보",
+            ],
+            [
+              "현재 위치 검색",
+              "이용자가 위치 접근을 허용한 경우 현재 위치 좌표",
+            ],
+            [
+              "서비스 이용 및 인증",
+              "로그인 인증 토큰, 세션 정보, 체험 서비스 식별정보",
+            ],
+          ].map(([label, value]) => (
+            <div
+              key={label}
+              className="grid grid-cols-[100px_1fr] text-xs"
+            >
+              <div className="bg-slate-50 p-3 font-bold text-slate-700">
+                {label}
+              </div>
+
+              <div className="p-3 leading-5">
+                {value}
+              </div>
+            </div>
+          ))}
+
+        </div>
+
+        <p className="mt-3">
+          본 서비스의 기존 등록 회원 확인 과정에서는
+          별도의 아이디 및 비밀번호를 생성하지 않으며,
+          기존에 등록된 회원 정보와 이용자가 입력한 정보를
+          대조하여 서비스 이용 권한을 확인합니다.
+        </p>
+      </section>
+
+      {/* 제3조 */}
+      <section>
+        <h3 className="mb-2 font-black text-slate-900">
+          제3조. 개인정보의 처리 및 보유기간
+        </h3>
+
+        <p>
+          회사는 관련 법령에 따른 개인정보 보유기간 또는
+          개인정보 수집 시 이용자에게 안내한 보유기간 내에서
+          개인정보를 처리하고 보유합니다.
+        </p>
+
+        <ol className="mt-2 list-decimal space-y-1 pl-5">
+          <li>
+            회원 확인 및 학습관리 정보:
+            회원 관리 및 교육서비스 제공에 필요한 기간
+          </li>
+          <li>
+            상담 및 문의 정보:
+            상담 처리 및 후속 안내에 필요한 기간
+          </li>
+          <li>
+            서비스 인증 정보:
+            해당 인증정보의 유효기간 및 서비스 운영에
+            필요한 기간
+          </li>
+        </ol>
+
+        <p className="mt-2">
+          처리 목적이 달성되거나 보유기간이 종료된 경우에는
+          지체 없이 개인정보를 파기합니다. 다만 관계 법령에
+          따라 보존할 필요가 있는 경우에는 해당 법령에서
+          정한 기간 동안 별도로 보관합니다.
+        </p>
+      </section>
+
+      {/* 제4조 */}
+      <section>
+        <h3 className="mb-2 font-black text-slate-900">
+          제4조. 개인정보의 제3자 제공
+        </h3>
+
+        <p>
+          회사는 이용자의 개인정보를 처리 목적의 범위
+          내에서 이용하며, 이용자의 동의 또는 관련 법령에
+          따른 적법한 근거 없이 개인정보를 제3자에게
+          제공하지 않습니다.
+        </p>
+
+        <p className="mt-2">
+          개인정보의 제3자 제공이 필요한 경우에는
+          제공받는 자, 제공 목적, 제공 항목 및 보유기간 등
+          관련 법령에서 요구하는 사항을 안내하고
+          필요한 절차를 이행합니다.
+        </p>
+      </section>
+
+      {/* 제5조 */}
+      <section>
+        <h3 className="mb-2 font-black text-slate-900">
+          제5조. 개인정보 처리업무의 위탁 및 국외이전
+        </h3>
+
+        <p>
+          회사는 서비스 운영, 시스템 유지보수 및 데이터
+          관리 등을 위하여 필요한 경우 개인정보
+          처리업무를 외부 전문업체에 위탁할 수 있습니다.
+        </p>
+
+        <p className="mt-2">
+          개인정보 처리업무를 위탁하는 경우 관련 법령에
+          따라 수탁자 및 위탁업무의 내용을 공개하고,
+          개인정보가 안전하게 처리되도록 관리·감독합니다.
+        </p>
+
+        <p className="mt-2">
+          개인정보가 국외로 이전되는 경우에는 관련 법령에
+          따른 적법한 이전 근거를 확보하고 이전 국가,
+          이전받는 자, 이전 항목, 목적 및 보유기간 등
+          필요한 사항을 안내합니다.
+        </p>
+      </section>
+
+      {/* 제6조 */}
+      <section>
+        <h3 className="mb-2 font-black text-slate-900">
+          제6조. 개인정보의 파기 절차 및 방법
+        </h3>
+
+        <p>
+          회사는 개인정보 보유기간이 경과하거나 처리
+          목적이 달성되어 개인정보가 불필요하게 된 경우
+          지체 없이 해당 개인정보를 파기합니다.
+        </p>
+
+        <ol className="mt-2 list-decimal space-y-1 pl-5">
+          <li>
+            전자적 파일 형태의 개인정보는 복구 및 재생이
+            불가능한 방법으로 삭제합니다.
+          </li>
+          <li>
+            종이 문서 형태의 개인정보는 분쇄 또는 소각
+            등의 방법으로 파기합니다.
+          </li>
+          <li>
+            법령에 따른 보존 의무가 있는 정보는 다른
+            개인정보와 분리하여 관리합니다.
+          </li>
+        </ol>
+      </section>
+
+      {/* 제7조 */}
+      <section>
+        <h3 className="mb-2 font-black text-slate-900">
+          제7조. 정보주체의 권리·의무 및 행사방법
+        </h3>
+
+        <p>
+          이용자는 회사에 대하여 관련 법령에서 정하는
+          개인정보 보호에 관한 권리를 행사할 수 있습니다.
+        </p>
+
+        <ol className="mt-2 list-decimal space-y-1 pl-5">
+          <li>개인정보 열람 요구</li>
+          <li>개인정보 정정 및 삭제 요구</li>
+          <li>개인정보 처리정지 요구</li>
+          <li>개인정보 수집·이용 동의 철회</li>
+        </ol>
+
+        <p className="mt-2">
+          권리 행사는 개인정보 보호 담당자에게 전화,
+          서면 등의 방법으로 요청할 수 있으며, 회사는
+          관련 법령에 따라 필요한 조치를 이행합니다.
+          대리인을 통한 권리 행사도 관련 법령에서 정한
+          절차에 따라 가능합니다.
+        </p>
+      </section>
+
+      {/* 제8조 */}
+      <section>
+        <h3 className="mb-2 font-black text-slate-900">
+          제8조. 개인정보의 안전성 확보조치
+        </h3>
+
+        <p>
+          회사는 개인정보의 분실, 도난, 유출, 위조,
+          변조 또는 훼손을 방지하기 위하여 관련 법령에
+          따른 안전성 확보조치를 이행합니다.
+        </p>
+
+        <ol className="mt-2 list-decimal space-y-1 pl-5">
+          <li>개인정보 접근 권한의 관리 및 제한</li>
+          <li>개인정보의 안전한 저장 및 전송을 위한 보호조치</li>
+          <li>서비스 인증정보 및 시스템 접근 관리</li>
+          <li>개인정보 취급 업무에 대한 관리적 보호조치</li>
+          <li>시스템 보안 점검 및 침해사고 예방조치</li>
+        </ol>
+      </section>
+
+      {/* 제9조 */}
+      <section>
+        <h3 className="mb-2 font-black text-slate-900">
+          제9조. 브라우저 저장정보의 이용 및 거부
+        </h3>
+
+        <p>
+          회사는 회원 인증 상태 유지, 서비스 이용 권한
+          확인 및 체험 서비스 관리를 위해 브라우저의
+          로컬 스토리지(Local Storage)와 세션 스토리지
+          (Session Storage)를 이용합니다.
+        </p>
+
+        <p className="mt-2">
+          이용자는 브라우저 설정을 통해 해당 저장정보를
+          삭제하거나 저장을 제한할 수 있습니다.
+          다만 저장정보를 삭제하거나 차단하는 경우
+          로그인 유지 및 일부 회원 전용 서비스 이용에
+          제한이 발생할 수 있습니다.
+        </p>
+      </section>
+
+      {/* 제10조 */}
+      <section>
+        <h3 className="mb-2 font-black text-slate-900">
+          제10조. 위치정보 및 외부 서비스 이용
+        </h3>
+
+        <p>
+          본 서비스는 이용자가 원하는 지역의 채용정보
+          및 실습기관 정보를 조회할 수 있도록 지도 기반
+          검색 기능을 제공합니다.
+        </p>
+
+        <p className="mt-2">
+          현재 위치를 이용하는 기능은 이용자가 브라우저의
+          위치 접근 권한을 허용한 경우에 작동합니다.
+          이용자는 브라우저 또는 기기 설정을 통해
+          위치 접근 권한을 변경하거나 철회할 수 있습니다.
+        </p>
+
+        <p className="mt-2">
+          본 서비스에서 제공하는 외부 홈페이지로 이동하는
+          경우에는 해당 홈페이지의 개인정보처리방침이
+          적용될 수 있습니다.
+        </p>
+      </section>
+
+      {/* 제11조 */}
+      <section>
+        <h3 className="mb-3 font-black text-slate-900">
+          제11조. 개인정보 보호 담당자 및 문의처
+        </h3>
+
+        <p className="mb-3">
+          회사는 개인정보 처리와 관련한 이용자의 문의,
+          권리 행사 및 불만 처리를 위하여 다음과 같이
+          개인정보 보호 담당자 및 문의처를 안내합니다.
+        </p>
+
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+
+          <div className="mb-4 flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100">
+              <ShieldCheck
+                size={22}
+                className="text-blue-700"
+              />
+            </div>
+
+            <div>
+              <p className="text-sm font-black text-slate-900">
+                개인정보 보호 담당자
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Privacy Contact
+              </p>
+            </div>
+          </div>
+
+          <dl className="space-y-2.5 text-xs">
+
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-500">
+                개인정보처리자
+              </dt>
+              <dd className="font-bold text-slate-900">
+                위드원교육
+              </dd>
+            </div>
+
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-500">
+                담당자
+              </dt>
+              <dd className="font-bold text-slate-900">
+                이재준 팀장
+              </dd>
+            </div>
+
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-500">
+                담당 업무
+              </dt>
+              <dd className="text-right font-bold text-slate-900">
+                시스템 개발·운영 및 개인정보 관리
+              </dd>
+            </div>
+
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-500">
+                연락처
+              </dt>
+              <dd>
+                <a
+                  href="tel:01093117148"
+                  className="font-bold text-blue-700 hover:underline"
+                >
+                  010-9311-7148
+                </a>
+              </dd>
+            </div>
+
+          </dl>
+
+          <div className="mt-4 border-t border-slate-200 pt-3">
+            <p className="text-[11px] leading-5 text-slate-500">
+              개인정보의 열람, 정정, 삭제, 처리정지 및
+              기타 개인정보 보호 관련 문의는 위 담당자를
+              통해 요청하실 수 있습니다.
+            </p>
+          </div>
+
+        </div>
+      </section>
+
+      {/* 제12조 */}
+      <section>
+        <h3 className="mb-2 font-black text-slate-900">
+          제12조. 개인정보 침해에 대한 구제방법
+        </h3>
+
+        <p>
+          이용자는 개인정보 침해로 인한 상담 및 피해구제,
+          분쟁조정 등을 아래 기관에 신청할 수 있습니다.
+        </p>
+
+        <div className="mt-3 space-y-2">
+
+          {[
+            {
+              name: "개인정보침해 신고센터",
+              phone: "국번 없이 118",
+              url: "https://privacy.kisa.or.kr",
+            },
+            {
+              name: "개인정보 분쟁조정위원회",
+              phone: "1833-6972",
+              url: "https://www.kopico.go.kr",
+            },
+            {
+              name: "대검찰청",
+              phone: "국번 없이 1301",
+              url: "https://www.spo.go.kr",
+            },
+            {
+              name: "경찰청",
+              phone: "국번 없이 182",
+              url: "https://ecrm.police.go.kr",
+            },
+          ].map(item => (
+            <a
+              key={item.name}
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3 hover:bg-slate-50"
+            >
+              <div>
+                <p className="text-xs font-bold text-slate-800">
+                  {item.name}
+                </p>
+
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  {item.phone}
+                </p>
+              </div>
+
+              <ExternalLink
+                size={14}
+                className="text-slate-400"
+              />
+            </a>
+          ))}
+
+        </div>
+      </section>
+
+      {/* 제13조 */}
+      <section>
+        <h3 className="mb-2 font-black text-slate-900">
+          제13조. 개인정보처리방침의 변경
+        </h3>
+
+        <p>
+          본 개인정보처리방침은 관련 법령, 서비스 운영
+          정책 및 개인정보 처리 환경의 변경에 따라
+          수정될 수 있습니다.
+        </p>
+
+        <p className="mt-2">
+          개인정보처리방침이 변경되는 경우에는 변경 내용과
+          시행일을 홈페이지를 통해 공개합니다.
+        </p>
+
+        <div className="mt-3 rounded-xl bg-slate-100 p-3 text-xs">
+          <p>공고일자 : 2026년 12월 17일</p>
+          <p>시행일자 : 2026년 12월 17일</p>
+        </div>
+      </section>
+
+      <div className="border-t border-slate-200 pt-4 text-center">
+        <p className="text-xs font-bold text-slate-700">
+          위드원교육
+        </p>
+        <p className="mt-1 text-[11px] text-slate-400">
+          사회복지 통합지원센터
+        </p>
+      </div>
+
+    </div>
+
+    <div className="sticky bottom-0 border-t border-slate-200 bg-white px-6 py-4">
+      <button
+        type="button"
+        onClick={() => setPrivacyOpen(false)}
+        className="w-full rounded-xl bg-blue-600 py-3.5 text-sm font-bold text-white transition-colors hover:bg-blue-700"
+      >
+        확인
+      </button>
+    </div>
+
+  </DialogContent>
+</Dialog>
  {section!=="home"&&<div className="fixed bottom-4 left-1/2 z-30 flex w-[min(92%,520px)] -translate-x-1/2 justify-between rounded-2xl border bg-white p-2 shadow-xl"><button onClick={()=>go("home")} className="flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold"><Home size={16}/> 통합지원센터 홈</button><a href="/social-worker-guide" className="flex items-center gap-1 rounded-xl bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700"><BookOpen size={15}/> 취득 가이드</a></div>}
  
 </div></div>;
@@ -5278,6 +5855,37 @@ if (!activeToken) {
 </div>
  
 <header className="z-20 bg-white px-5 pb-4 pt-2">
+
+  {/* 체불사업주 명단 확인 안내 */}
+  <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
+
+    <div className="flex items-center gap-2">
+      <ShieldCheck
+        size={16}
+        className="shrink-0 text-blue-600"
+      />
+
+      <p className="text-xs font-bold text-slate-800">
+        안전한 구직활동 안내
+      </p>
+    </div>
+
+    <p className="mt-1.5 text-[11px] leading-5 text-slate-600">
+      입사 지원 전 채용기업이 체불사업주 명단에
+      포함되어 있는지 확인해 주세요.
+    </p>
+
+    <a
+      href={WAGE_ARREARS_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:underline"
+    >
+      체불사업주 명단 조회
+      <ExternalLink size={12} />
+    </a>
+
+  </div>
 
         <form onSubmit={searchPlace} className="mt-5 flex gap-2"><div className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3.5"><MapPin size={19} className="shrink-0 text-blue-600"/><input value={draftAddress} onChange={e=>setDraftAddress(e.target.value)} placeholder="지역·주소 검색 (예: 서울 노원구)" className="min-w-0 flex-1 bg-transparent py-3.5 text-sm outline-none"/></div><button className="rounded-2xl bg-[#0967f6] px-4 text-sm font-bold text-white">검색</button><button type="button" onClick={findCurrentLocation} aria-label="현재 위치" className="rounded-2xl border border-slate-200 px-3 text-blue-600"><LocateFixed size={20}/></button></form>
       </header>
