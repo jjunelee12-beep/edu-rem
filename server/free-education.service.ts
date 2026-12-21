@@ -1,10 +1,24 @@
 /** 전국평생학습강좌표준데이터 — 출처: 공공데이터포털(15013110). 서버 전용. */
 const ENDPOINT = "https://api.data.go.kr/openapi/tn_pubr_public_lftm_lrn_lctre_api";
-const RELEVANT = /사회복지|복지시설|복지기관|사례관리|노인\s*인권|장애인\s*인권|돌봄/;
-const WORK_CONTEXT = /사회복지|복지시설|복지기관|사례관리|종사자|실무|직무|돌봄\s*(?:인력|종사자|활동가|업무|실무|전문|지도)|노인\s*인권|장애인\s*인권/;
+const DIRECT_RELEVANT = /사회복지사|사회복지학|사회복지실천|사회복지행정|사회복지정책|사회복지법제|사회복지개론|사회복지실무|복지상담|사례관리|정신건강사회복지|노인인권|장애인인권|노인학대예방|장애인학대예방|아동학대예방/;
+const WELFARE_CONTEXT = /사회복지|복지시설|복지기관|복지관|복지센터|노인복지|장애인복지|아동복지|청소년복지|가족복지|장기요양|요양시설|정신건강복지|돌봄서비스|돌봄인력|지역아동센터/;
+const RELATED_TOPIC = /치매|돌봄|상담|프로그램|인권|학대|개인정보|안전관리|응급처치|위기개입|사회서비스|사례관리|사회복지|복지실무|역량강화|기록관리|장애인식개선/;
+const WORK_CONTEXT = /종사자|실무|직무|담당자|실무자|근로자|직원|업무|전문인력|돌봄인력|사회복지사|시설장|지도자|활동지원사|요양보호사|사례관리/;
+
+function isRelevantFreeEducation(title:string,description:string,audience:string):boolean {
+  const name=compact(title);
+  const topic=compact(title+" "+description);
+  const people=compact(title+" "+audience);
+  // 강좌명에 직접적인 복지 교육 주제가 명시되어 있으면 포함.
+  if(DIRECT_RELEVANT.test(name))return true;
+  // 일반적인 상담·안전·돌봄 교육은 복지 분야 및 직무 관련성이 확인될 때만 포함.
+  return WELFARE_CONTEXT.test(topic+" "+people)&&
+    RELATED_TOPIC.test(topic)&&
+    WORK_CONTEXT.test(people+" "+topic);
+}
 const TTL = 6 * 60 * 60_000;
 const MAX_PAGES = 500;
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 1000;
 type Mode = "all"|"online"|"offline";
 export type FreeEducationCourse = {
   id: string; title: string; provider: string; description: string;
@@ -46,9 +60,9 @@ export function isFreeEducationEnabled() {
 }
 export function normalizeFreeEducation(row: any, now = today()): FreeEducationCourse | null {
   const title=val(row.lctreNm), description=val(row.lctreCo), audience=val(row.edcTrgetType);
-  const provider=val(row.operInstitutionNm), rawFee=val(row.lctreCost);
+    const provider=val(row.operInstitutionNm), rawFee=val(row.lctreCost);
   if (!title || !provider || !/^(?:0(?:\.0+)?\s*(?:원)?|무료)$/.test(rawFee)) return null;
-  if (!RELEVANT.test(title+" "+description) || !WORK_CONTEXT.test(title+" "+description+" "+audience)) return null;
+  if (!isRelevantFreeEducation(title,description,audience)) return null;
   const startsAt=date(row.edcStartDay), endsAt=date(row.edcEndDay), applyFrom=date(row.rceptStartDate), applyUntil=date(row.rceptEndDate);
   // Only show courses with explicit future/open application windows. No blank-date guessing.
   if (!startsAt || !endsAt || !applyFrom || !applyUntil || startsAt>endsAt || applyFrom>applyUntil || endsAt<now || applyUntil<now || applyFrom>endsAt || applyUntil>endsAt) return null;
@@ -95,17 +109,23 @@ async function page(pageNo:number) {
 }
 async function collectAll(previous:FreeEducationCourse[]) {
   const map=new Map<string,FreeEducationCourse>();
-  const now=today();
+    const now=today();
   let scanned=0, sourceTotal=0, freeCount=0, complete=false;
+  let relatedCount=0, dateOrMetadataRejected=0, duplicateCount=0;
   function consume(result:Awaited<ReturnType<typeof page>>,pageNo:number){
     const expected=Math.min(PAGE_SIZE,Math.max(0,sourceTotal-(pageNo-1)*PAGE_SIZE));
     if(result.total!==sourceTotal||result.items.length!==expected){
       throw new Error("페이지 수집 건수 불일치");
-    }
+        }
     for(const row of result.items){
-      if(/^(?:0(?:\.0+)?\s*(?:원)?|무료)$/.test(val(row.lctreCost)))freeCount++;
+      if(!/^(?:0(?:\.0+)?\s*(?:원)?|무료)$/.test(val(row.lctreCost)))continue;
+      freeCount++;
+      if(!isRelevantFreeEducation(val(row.lctreNm),val(row.lctreCo),val(row.edcTrgetType)))continue;
+      relatedCount++;
       const course=normalizeFreeEducation(row,now);
-      if(course)map.set(course.id,course);
+      if(!course){dateOrMetadataRejected++;continue;}
+      if(map.has(course.id))duplicateCount++;
+      map.set(course.id,course);
     }
     scanned+=result.items.length;
     if(cached)cached={...cached,scanned,sourceTotal};
@@ -135,9 +155,9 @@ async function collectAll(previous:FreeEducationCourse[]) {
   const retained=map.size;
   if(!complete)for(const course of previous){
     if(!map.has(course.id))map.set(course.id,course);
-  }
+    }
   cached={courses:[...map.values()],complete,fetchedAt:Date.now(),scanned,sourceTotal,failed:!complete};
-  console.info("[free-education-collection]",{sourceTotal,scanned,freeCount,retained,complete});
+  console.info("[free-education-collection]",{sourceTotal,scanned,freeCount,relatedCount,dateOrMetadataRejected,duplicateCount,retained,complete});
 }
 function snapshot(){
   const expired=!cached||Date.now()-cached.fetchedAt>=(cached.complete?TTL:5*60_000);

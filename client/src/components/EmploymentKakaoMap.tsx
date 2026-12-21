@@ -10,20 +10,25 @@ export type EmploymentMapJob = {
 institution?: "welfare" | "public" | "unknown";
 latitude?: number | null;
   longitude?: number | null;
+  locationPrecision?: "region";
+  regionLocations?: {region:string;latitude:number;longitude:number}[];
 };
 
 export type LocatedEmploymentJob = EmploymentMapJob & {
   latitude: number | null;
   longitude: number | null;
+  regionGroup?: {region:string;jobIds:string[]};
 };
 
 type Props = {
   jobs: EmploymentMapJob[];
-  selectedId?: string | null;
+    selectedId?: string | null;
   referencePoint?: { lat: number; lng: number } | null;
   onSelectJob?: (job: EmploymentMapJob) => void;
+  onSelectRegion?: (region:string,jobIds:string[]) => void;
   className?: string;
 };
+
 
 declare global {
   interface Window {
@@ -74,15 +79,24 @@ function loadKakao(): Promise<any> {
 function markerImage(
   kakao: any,
   selected: boolean,
-  institution?: EmploymentMapJob["institution"]
+  institution?: EmploymentMapJob["institution"],
+  regionCount?: number
 ) {
   const color =
     institution === "public"
       ? "#7C3AED"
       : institution === "welfare"
-        ? "#0967F6"
+                ? "#0967F6"
         : "#64748B";
 
+  if(regionCount!==undefined){
+    const count=regionCount>99?"99+":String(regionCount);
+    const regionalSvg=`<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#7C3AED" fill-opacity=".88" stroke="${selected?"#0F172A":"white"}" stroke-width="3" stroke-dasharray="4 2"/><text x="24" y="25" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="white">${count}</text><text x="24" y="36" text-anchor="middle" font-family="sans-serif" font-size="8" fill="white">지역</text></svg>`;
+    return new kakao.maps.MarkerImage(
+      `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(regionalSvg)}`,
+      new kakao.maps.Size(48,48),{offset:new kakao.maps.Point(24,24)}
+    );
+  }
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg"
       width="30" height="37" viewBox="0 0 46 56">
@@ -108,16 +122,19 @@ function markerImage(
 
 export default function EmploymentKakaoMap({
   jobs,
-    selectedId,
+        selectedId,
   referencePoint,
   onSelectJob,
+  onSelectRegion,
   className = "h-full w-full",
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
-    const markersRef = useRef<Map<string, any>>(new Map());
+        const markersRef = useRef<Map<string, any>>(new Map());
   const referenceMarkerRef = useRef<any>(null);
   const selectRef = useRef(onSelectJob);
+  const selectRegionRef=useRef(onSelectRegion);
+  const latestLocatedRef=useRef(new Map<string,LocatedEmploymentJob>());
 const latestJobsRef = useRef(
   new Map<string, EmploymentMapJob>()
 );
@@ -126,9 +143,10 @@ latestJobsRef.current = new Map(
   jobs.map((job) => [String(job.id), job])
 );
   const [kakao, setKakao] = useState<any>(null);
-  const [error, setError] = useState("");
+   const [error, setError] = useState("");
 
   useEffect(() => { selectRef.current = onSelectJob; }, [onSelectJob]);
+  useEffect(()=>{selectRegionRef.current=onSelectRegion;},[onSelectRegion]);
 
   useEffect(() => {
     let active = true;
@@ -154,46 +172,47 @@ referenceMarkerRef.current = null;
 
 mapRef.current = null;
     };
-  }, []);
+    }, []);
 
   
-// 서버에서 전달받은 좌표를 그대로 사용
+// 실제 주소 마커와 지역별 공공기관 마커를 구분한다.
 const located = useMemo<LocatedEmploymentJob[]>(() => {
-  return jobs
-    .map((job) => {
-      const lat = Number(job.latitude);
-      const lng = Number(job.longitude);
-
-      if (
-        job.latitude == null ||
-        job.longitude == null ||
-        !Number.isFinite(lat) ||
-        !Number.isFinite(lng) ||
-        lat < -90 ||
-        lat > 90 ||
-        lng < -180 ||
-        lng > 180
-      ) {
-        return null;
+  const exact:LocatedEmploymentJob[]=[];
+  const groups=new Map<string,LocatedEmploymentJob>();
+  for(const job of jobs){
+    for(const location of job.regionLocations??[]){
+      const lat=location.latitude,lng=location.longitude;
+      if(!location.region||!Number.isFinite(lat)||!Number.isFinite(lng)||
+         lat<33||lat>39||lng<124||lng>132)continue;
+      const id="region:"+location.region;
+      const group=groups.get(id);
+      if(group){
+        if(!group.regionGroup!.jobIds.includes(String(job.id)))group.regionGroup!.jobIds.push(String(job.id));
+      }else{
+        groups.set(id,{
+          id,company:location.region,title:"공공기관 지역 공고",address:location.region,
+          institution:"public",latitude:lat,longitude:lng,
+          regionGroup:{region:location.region,jobIds:[String(job.id)]},
+        });
       }
-
-      return {
-        ...job,
-        latitude: lat,
-        longitude: lng,
-      };
-    })
-    .filter(
-      (job): job is LocatedEmploymentJob => job !== null
-    );
-}, [jobs]);
+    }
+    if(job.locationPrecision==="region")continue;
+    const lat=Number(job.latitude),lng=Number(job.longitude);
+    if(job.latitude==null||job.longitude==null||!Number.isFinite(lat)||!Number.isFinite(lng)||
+       lat< -90||lat>90||lng< -180||lng>180)continue;
+    exact.push({...job,latitude:lat,longitude:lng});
+  }
+  return [...exact,...groups.values()];
+},[jobs]);
 
 // 공고 ID를 기준으로 마커를 추가·갱신·삭제
 useEffect(() => {
   if (!kakao || !mapRef.current) return;
 
+  
   const map = mapRef.current;
   const activeIds = new Set<string>();
+  latestLocatedRef.current=new Map(located.map(job=>[String(job.id),job]));
 
   for (const job of located) {
     const id = String(job.id);
@@ -201,32 +220,38 @@ useEffect(() => {
 
     const position = new kakao.maps.LatLng(
       job.latitude,
-      job.longitude
+            job.longitude
     );
 
-    const selected = id === String(selectedId);
+    const selected = id === String(selectedId)||!!job.regionGroup?.jobIds.includes(String(selectedId));
 
     let marker = markersRef.current.get(id);
 
+
     if (!marker) {
-      marker = new kakao.maps.Marker({
+            marker = new kakao.maps.Marker({
         map,
         position,
-        image: markerImage(kakao, selected, job.institution),
+        image: markerImage(kakao, selected, job.institution, job.regionGroup?.jobIds.length),
         zIndex: selected ? 20 : 5,
       });
 
       kakao.maps.event.addListener(marker, "click", () => {
+        const group=latestLocatedRef.current.get(id)?.regionGroup;
+        if(group){
+          selectRegionRef.current?.(group.region,group.jobIds);
+          return;
+        }
         const currentJob = latestJobsRef.current.get(id);
         if (currentJob) {
           selectRef.current?.(currentJob);
         }
       });
 
-      markersRef.current.set(id, marker);
+            markersRef.current.set(id, marker);
     } else {
       marker.setPosition(position);
-      marker.setImage(markerImage(kakao, selected, job.institution));
+      marker.setImage(markerImage(kakao, selected, job.institution, job.regionGroup?.jobIds.length));
       marker.setZIndex(selected ? 20 : 5);
     }
   }
@@ -281,10 +306,10 @@ useEffect(() => {
   }, [kakao, referencePoint]);
 
  useEffect(() => {
-  if (!kakao || !mapRef.current || !selectedId) return;
+    if (!kakao || !mapRef.current || !selectedId) return;
 
   const job = located.find(
-    (item) => String(item.id) === String(selectedId)
+    (item) => String(item.id) === String(selectedId)||!!item.regionGroup?.jobIds.includes(String(selectedId))
   );
 
   if (!job || job.latitude == null || job.longitude == null) {

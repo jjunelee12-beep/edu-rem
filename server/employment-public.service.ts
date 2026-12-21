@@ -20,9 +20,12 @@ export type UnifiedJob = Work24Job & {
   source: Source;
   qualification: "preparing" | "certified" | "unknown";
   institution: "welfare" | "public" | "unknown";
-  qualificationText?: string;
+    qualificationText?: string;
   dutyText?: string;
   mapEligible?: boolean;
+  regionCode?: string;
+  publicRegionCodes?: string[];
+  publicRegions?: string[];
 };
 type Collection = { jobs: UnifiedJob[]; complete: boolean; fetchedAt: number };
 const parser = new XMLParser({ ignoreAttributes: false, trimValues: true, parseTagValue: false });
@@ -38,9 +41,86 @@ function dateKey(value: unknown): string {
   const s = val(value).replace(/[^0-9]/g, "").slice(0, 8);
   if (!/^\d{8}$/.test(s)) return "";
   const d = new Date(Date.UTC(+s.slice(0,4), +s.slice(4,6)-1, +s.slice(6,8)));
-  return d.toISOString().slice(0,10).replace(/-/g,"") === s ? s : "";
+    return d.toISOString().slice(0,10).replace(/-/g,"") === s ? s : "";
 }
 const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).replace(/-/g,"");
+type PublicRegionLocation = { region:string; latitude:number; longitude:number };
+const REGION_ALIASES:Record<string,string> = {
+  서울:"서울특별시",서울특별시:"서울특별시",부산:"부산광역시",부산광역시:"부산광역시",
+  대구:"대구광역시",대구광역시:"대구광역시",인천:"인천광역시",인천광역시:"인천광역시",
+  광주:"광주광역시",광주광역시:"광주광역시",대전:"대전광역시",대전광역시:"대전광역시",
+  울산:"울산광역시",울산광역시:"울산광역시",세종:"세종특별자치시",세종특별자치시:"세종특별자치시",
+  경기:"경기도",경기도:"경기도",강원:"강원특별자치도",강원도:"강원특별자치도",강원특별자치도:"강원특별자치도",
+  충북:"충청북도",충청북도:"충청북도",충남:"충청남도",충청남도:"충청남도",
+  전북:"전북특별자치도",전라북도:"전북특별자치도",전북특별자치도:"전북특별자치도",
+  전남:"전라남도",전라남도:"전라남도",경북:"경상북도",경상북도:"경상북도",
+  경남:"경상남도",경상남도:"경상남도",제주:"제주특별자치도",제주도:"제주특별자치도",제주특별자치도:"제주특별자치도",
+};
+function publicRegionName(raw:string):string {
+  const parts=raw.normalize("NFKC").trim().split(/\s+/).filter(Boolean);
+  const province=Object.prototype.hasOwnProperty.call(REGION_ALIASES,parts[0])?REGION_ALIASES[parts[0]]:"";
+  if(!province)return "";
+  const rest=parts.slice(1);
+  // 행정구역만 허용. 전국, 미정, 여러 도가 섞인 주소, 도로명은 지도에 올리지 않는다.
+  if(rest.length>2||rest.some(p=>! /^[가-힣]+(?:시|군|구)$/.test(p)||REGION_ALIASES[p]))return "";
+  return [province,...rest].join(" ");
+}
+function publicRegionNames(raw:string):string[]{
+  const regions=raw.split(/[,，;；|/·\n]+/).flatMap(part=>{
+    const single=publicRegionName(part);
+    if(single)return [single];
+    const tokens=part.trim().split(/\s+/).filter(Boolean);
+    return tokens.length>1&&tokens.every(t=>Object.prototype.hasOwnProperty.call(REGION_ALIASES,t))?tokens.map(t=>REGION_ALIASES[t]):[];
+  });
+  return [...new Set(regions)];
+}
+const publicRegionCache = new Map<string,{value:PublicRegionLocation|null;expiresAt:number}>();
+const publicRegionPending = new Set<string>();
+async function fetchPublicRegionLocation(region:string):Promise<PublicRegionLocation|null>{
+  const key=process.env.KAKAO_REST_API_KEY?.trim();
+  if(!key)return null;
+  const u=new URL("https://dapi.kakao.com/v2/local/search/address.json");
+  u.searchParams.set("query",region);
+  u.searchParams.set("size","30");
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),8000);
+  try{
+    const r=await fetch(u,{signal:controller.signal,headers:{Authorization:"KakaoAK "+key}});
+    if(!r.ok)throw new Error("지역 좌표 조회 실패");
+    const body=await r.json();
+    // 지명(REGION)이며 행정구역명이 같은 결과만 사용. 임의 건물 좌표는 금지.
+    const doc=arr(body?.documents).find(d=>d?.address_type==="REGION"&&
+      publicRegionName(val(d.address_name))===region);
+    if(!doc||!val(doc.x)||!val(doc.y))return null;
+    const latitude=Number(doc.y),longitude=Number(doc.x);
+    if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||
+      latitude<33||latitude>39||longitude<124||longitude>132)return null;
+    return {region,latitude,longitude};
+  }finally{clearTimeout(timer);}
+}
+function preparePublicRegions(regions:string[]){
+  const missing=[...new Set(regions)].filter(region=>{
+    const cached=publicRegionCache.get(region);
+    return !cached||cached.expiresAt<=Date.now();
+  });
+  const free=Math.max(0,4-publicRegionPending.size);
+  for(const region of missing.filter(r=>!publicRegionPending.has(r)).slice(0,free)){
+    publicRegionPending.add(region);
+    void (async()=>{
+      let value:PublicRegionLocation|null=null;
+      try{value=await fetchPublicRegionLocation(region);}catch{}
+      publicRegionCache.set(region,{value,expiresAt:Date.now()+(value?24*60*60_000:5*60_000)});
+      publicRegionPending.delete(region);
+      console.info("[employment-region-map]",{region,located:!!value});
+    })();
+  }
+  return missing.length>0;
+}
+function getPublicRegionLocation(region:string){
+  const entry=publicRegionCache.get(region);
+  return entry&&entry.expiresAt>Date.now()?entry.value:null;
+}
+
 function officialUrl(v: unknown, hosts: string[]): string {
   try {
     const u = new URL(val(v));
@@ -143,10 +223,10 @@ const preference = [val(item.prefCn), val(item.prefCondCn)]
   .join(" ");
   // The NCS category also includes religion, so require welfare relevance in actual text.
   if (!/사회복지|복지사|복지시설|복지사업|돌봄|사례관리|복지관|복지서비스|생활복지|복지재단/.test([title,company,qualificationText,preference].join(" "))) return null;
-  const detailUrl = officialUrl(item.srcUrl, ["job.alio.go.kr","www.alio.go.kr","alio.go.kr"]) ;
+    const detailUrl = officialUrl(item.srcUrl, ["job.alio.go.kr","www.alio.go.kr","alio.go.kr"]) ;
   return { id: "alio-" + id, company, title, address: val(item.workRgnNmLst), salary: "", employmentType: val(item.hireTypeNmLst),
     registeredAt, closesAt, detailUrl, occupationCode: "R600007", source:"alio", institution:"public",
-    qualification: classifyQualification(qualificationText + " " + preference,title), qualificationText, mapEligible:false };
+    qualification: classifyQualification(qualificationText + " " + preference,title), qualificationText, mapEligible:false, publicRegionCodes:val(item.workRgnLst).split(",").map(s=>s.trim()).filter(Boolean), publicRegions:publicRegionNames(val(item.workRgnNmLst)) };
 }
 export function normalizeFacility(item: any): UnifiedJob | null {
   const inst = val(item.srvInstId) || val(item.fcltCd), seq = val(item.seq);
@@ -193,11 +273,14 @@ export function normalizeNara(item: any, regionNames: Map<string,string> = new M
     detailUrl: "https://www.gojobs.go.kr/apmView.do?empmnsn=" + encodeURIComponent(id),
     occupationCode: "",
     source: "nara",
-    institution: "public",
+        institution: "public",
     qualification: "unknown",
     mapEligible: false,
+    regionCode:areaCode || undefined,
+    publicRegions:address ? publicRegionNames(address) : [],
   };
 }
+
 
 function naraQualificationEvidence(contents: string) {
   const text = contents
@@ -256,19 +339,22 @@ async function collectNara(): Promise<Collection> {
   const beginDate = new Date(end+"T00:00:00Z");
   beginDate.setUTCDate(beginDate.getUTCDate()-90);
   const begin = beginDate.toISOString().slice(0,10);
-  const regionNames = new Map<string,string>();
+    const regionNames = new Map<string,string>();
   try {
     for (const parent of await getWork24Regions()) {
-      regionNames.set(parent.code,parent.name);
-      for (const child of parent.children)
-        regionNames.set(child.code,parent.name+" "+child.name);
+      regionNames.set(parent.code,publicRegionName(parent.name)||parent.name);
+      for(const child of parent.children){
+        const full=publicRegionName(parent.name+" "+child.name);
+        const qualified=child.name.includes(" ")?publicRegionName(child.name):"";
+        regionNames.set(child.code,full||qualified||"");
+      }
     }
   } catch {
     // 지역 정보가 없으면 추측하지 않는다.
   }
   const NARA_PAGE_SIZE = 100;
   const NARA_MAX_PAGES = 150;
-  const DETAIL_LIMIT = 300;
+  const DETAIL_LIMIT = 1000;
   const CONCURRENCY = 4;
   const candidates = new Map<string,UnifiedJob>();
   const ids = new Set<string>();
@@ -687,13 +773,30 @@ export async function getUnifiedJobs(input: JobFilters & { page:number; size:num
   const snapshot = await getUnifiedSnapshot(input);
   // Keep detailed qualification and duties in authenticated search.
   const jobs = snapshot.jobs.slice((input.page-1)*input.size,input.page*input.size).map(({qualificationText,dutyText,...job})=>job);
-  return { ...snapshot, jobs,page:input.page,size:input.size,enabled:true };
+    return { ...snapshot, jobs,page:input.page,size:input.size,enabled:true };
 }
 export async function getUnifiedNearbyJobs(input: JobFilters & { lat:number; lng:number }) {
-  const snapshot = await getUnifiedSnapshot(input);
-  const result = await getWork24NearbyJobs<UnifiedJob>(input, { ...snapshot, jobs:snapshot.jobs.filter(j=>j.mapEligible) });
-  // New sources publish broad regions or facility addresses, not verified worksite coordinates.
-  return { ...result, total:snapshot.total, failures:snapshot.failures,incomplete:snapshot.incomplete,
-    enabled:process.env.PUBLIC_RECRUITMENT_ENABLED==="true", refreshing:snapshot.refreshing,
-        unlocatedJobs:[...snapshot.jobs.filter(j=>!j.mapEligible),...result.unlocatedJobs].slice(0,30) };
+  const snapshot=await getUnifiedSnapshot(input);
+  const regionCandidates=snapshot.jobs.filter(j=>!j.mapEligible&&j.institution==="public"&&
+    (j.source==="alio"||j.source==="nara")&&j.publicRegions?.length);
+  const regionPreparing=preparePublicRegions(regionCandidates.flatMap(j=>j.publicRegions??[]));
+  const regionalJobs=regionCandidates.map(job=>({
+    ...job,
+    locationPrecision:"region" as const,
+    regionLocations:(job.publicRegions??[]).map(getPublicRegionLocation)
+      .filter((location):location is PublicRegionLocation=>location!==null),
+  })).filter(j=>j.regionLocations.length>0);
+  const regionalIds=new Set(regionalJobs.map(j=>j.id));
+  // 기존 실제 주소 위치 계산과 가까운 30건은 그대로 유지.
+  const result=await getWork24NearbyJobs<UnifiedJob>(input,{
+    ...snapshot,jobs:snapshot.jobs.filter(j=>j.mapEligible),
+  });
+  return {...result,total:snapshot.total,failures:snapshot.failures,incomplete:snapshot.incomplete,
+    enabled:process.env.PUBLIC_RECRUITMENT_ENABLED==="true",refreshing:snapshot.refreshing,
+    preparing:result.preparing||regionPreparing,
+    complete:result.complete&&!regionPreparing,
+    regionalJobs,
+    unlocatedJobs:[...snapshot.jobs.filter(j=>!j.mapEligible&&!regionalIds.has(j.id)),
+      ...result.unlocatedJobs].slice(0,30),
+  };
 }
