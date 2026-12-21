@@ -163,8 +163,12 @@ export function normalizeFacility(item: any): UnifiedJob | null {
     mapEligible:!!recruitmentRoad(address) };
 }
 
-/** 나라일터 목록 응답: 실제 미리보기 XML의 필드명 기준. */
-export function normalizeNara(item: any, regionNames: Map<string,string> = new Map(), now = today()): UnifiedJob | null {
+const NARA_RELEVANT = /사회복지|복지사|복지시설|복지사업|복지관|사회서비스원|사례관리|정신건강복지센터|돌봄/;
+function isNaraResultNotice(title:string) {
+  return /최종\s*합격자|추가\s*합격자|서류\s*(?:전형\s*)?합격자|면접\s*(?:시험\s*)?합격자|합격자\s*(?:발표|공고|안내)|(?:채용|모집)\s*(?:취소|결과)|심사\s*결과/.test(title);
+}
+/** 나라일터 목록 응답: 실제 미리보기 XML 필드명 기준. */
+export function normalizeNara(item: any, regionNames: Map<string,string> = new Map(), now = today(), requireRelevant = true): UnifiedJob | null {
   const id = val(item.idx);
   const company = val(item.insttname);
   const title = val(item.title);
@@ -173,7 +177,7 @@ export function normalizeNara(item: any, regionNames: Map<string,string> = new M
   if (!/^\d{1,30}$/.test(id) || !company || !title || !registeredAt ||
       !closesAt || closesAt < now || !/^g0[1-4]$/.test(val(item.type02))) return null;
   // 키워드 결과 전체를 표시하지 않고 공고명/기관명의 사회복지 관련성을 추가 확인.
-  if (!/사회복지|복지사|복지시설|복지사업|복지관|사회서비스원|사례관리|정신건강복지센터|돌봄/.test(title + " " + company)) return null;
+  if (requireRelevant && !NARA_RELEVANT.test(title + " " + company)) return null;
   const areaCode = val(item.areacode);
   // 지역코드만 있어 정확한 근무지 주소와 거리는 원문 확인 전까지 제공하지 않는다.
   const address = regionNames.get(areaCode) || "";
@@ -252,118 +256,112 @@ async function collectNara(): Promise<Collection> {
   const beginDate = new Date(end+"T00:00:00Z");
   beginDate.setUTCDate(beginDate.getUTCDate()-90);
   const begin = beginDate.toISOString().slice(0,10);
-
   const regionNames = new Map<string,string>();
   try {
-    const regions = await getWork24Regions();
-    for (const parent of regions) {
-      regionNames.set(parent.code, parent.name);
+    for (const parent of await getWork24Regions()) {
+      regionNames.set(parent.code,parent.name);
       for (const child of parent.children)
-        regionNames.set(child.code, parent.name + " " + child.name);
+        regionNames.set(child.code,parent.name+" "+child.name);
     }
   } catch {
-    // 지역코드 변환 실패 시 지역정보를 추측하지 않는다.
+    // 지역 정보가 없으면 추측하지 않는다.
   }
-
-  const types = ["e01","e02","e03","e04"];
-  const keywords = ["사회복지","복지관"];
-  const requests = types.flatMap(type => keywords.map(keyword=>({type,keyword})));
-  const jobs = new Map<string,UnifiedJob>();
-  let success = 0;
-  let complete = true;
-
-  async function fetchGroup(type:string, keyword:string) {
-    let received = 0;
-    const collected: UnifiedJob[] = [];
-    // 목록은 그룹당 최대 3페이지. 운영 호출량은 실제 테스트 후 조정한다.
-    for (let page=1;page<=3;page++) {
-      const body = await request(
-        "https://apis.data.go.kr/1760000/PblJobService/getList",
-        {
-          pageNo:String(page),numOfRows:"100",Pblanc_ty:type,
-          Instt_se:"",Begin_de:begin,End_de:end,Kwrd:keyword,Sort_order:"1",
-        },
-        "xml"
-      );
-      const items = arr(body?.items?.item);
-      const total = Number(body?.totalCount);
-      if (!Number.isFinite(total) || total < 0 ||
-          (total > received && items.length === 0) ||
-          items.some(item => item?.idx == null || item?.title == null))
-        throw new Error("나라일터 목록 응답 구조 오류");
-      received += items.length;
-      for (const item of items) {
-        const j=normalizeNara(item,regionNames,dateEnd);
-        if (j) collected.push(j);
-      }
-      if (received>=total)return {jobs:collected,complete:true};
-    }
-    return {jobs:collected,complete:false};
-  }
-
-  // 병렬 호출량 제한: 한 번에 최대 네 그룹.
-  for (let i=0;i<requests.length;i+=4) {
-    const results = await Promise.allSettled(
-      requests.slice(i,i+4).map(r=>fetchGroup(r.type,r.keyword))
+  const NARA_PAGE_SIZE = 100;
+  const NARA_MAX_PAGES = 150;
+  const DETAIL_LIMIT = 300;
+  const CONCURRENCY = 4;
+  const candidates = new Map<string,UnifiedJob>();
+  const ids = new Set<string>();
+  let expected=0,received=0,malformed=0,duplicate=0,successfulPages=0;
+  let detailChecked=0,detailFailed=0,complete=true;
+  async function fetchPage(page:number) {
+    const body=await request(
+      "https://apis.data.go.kr/1760000/PblJobService/getList",
+      {pageNo:String(page),numOfRows:String(NARA_PAGE_SIZE),
+       Pblanc_ty:"",Instt_se:"",Instt_nm:"",
+       Begin_de:begin,End_de:end,Kwrd:"",Sort_order:"1"},
+      "xml"
     );
-    for (const result of results) {
-      if (result.status==="rejected") { complete=false; continue; }
-      success++;
-      if (!result.value.complete) complete=false;
-      for (const job of result.value.jobs) jobs.set(job.id,job);
+    const total=Number(body?.totalCount);
+    const items=arr(body?.items?.item);
+    if(body?.totalCount==null||!Number.isSafeInteger(total)||total<0||
+       (total>0&&Number(body?.pageNo)!==page)) {
+      throw new Error("나라일터 목록 응답 구조 오류");
+    }
+    return {total,items};
+  }
+  function consume(result:Awaited<ReturnType<typeof fetchPage>>,page:number) {
+    const count=Math.min(NARA_PAGE_SIZE,Math.max(0,expected-(page-1)*NARA_PAGE_SIZE));
+    if(result.total!==expected||result.items.length!==count) {
+      throw new Error("나라일터 페이지 건수 변경 또는 누락");
+    }
+    successfulPages++;
+    received+=result.items.length;
+    for(const item of result.items) {
+      const id=val(item?.idx);
+      if(!/^\d{1,30}$/.test(id)||!val(item?.title)||!val(item?.insttname)){
+        malformed++;continue;
+      }
+      if(ids.has(id)){duplicate++;continue;}
+      ids.add(id);
+      const title=val(item.title);
+      // 합격자·심사결과·취소 등 실제 신규 모집이 아닌 게시물 제외.
+      if(isNaraResultNotice(title))continue;
+      // 관련성은 상세조회 후 판단. 먼저 모집 마감 여부, 기관 구분 등 확인.
+      const job=normalizeNara(item,regionNames,dateEnd,false);
+      if(job)candidates.set(job.id,job);
     }
   }
-  if (!success) {
-  throw new Error("나라일터 채용정보 조회 실패");
-}
-
-const collected = [...jobs.values()].sort(
-  (a, b) =>
-    dateKey(b.registeredAt).localeCompare(
-      dateKey(a.registeredAt)
-    )
-);
-
-const DETAIL_LIMIT = 12;
-const DETAIL_CONCURRENCY = 4;
-
-const targets = collected.slice(0, DETAIL_LIMIT);
-
-if (collected.length > DETAIL_LIMIT) {
-  complete = false;
-}
-
-for (
-  let i = 0;
-  i < targets.length;
-  i += DETAIL_CONCURRENCY
-) {
-  const batch = targets.slice(
-    i,
-    i + DETAIL_CONCURRENCY
-  );
-
-  const results = await Promise.allSettled(
-    batch.map(enrichNaraJob)
-  );
-
-  for (const result of results) {
-    if (result.status === "fulfilled") {
-      jobs.set(
-        result.value.id,
-        result.value
-      );
-    } else {
-      complete = false;
+  try {
+    const first=await fetchPage(1);
+    expected=first.total;
+    console.info("[employment-collection-start]",{source:"nara",expected});
+    consume(first,1);
+    const pages=Math.ceil(expected/NARA_PAGE_SIZE);
+    const limit=Math.min(pages,NARA_MAX_PAGES);
+    if(pages>NARA_MAX_PAGES)complete=false;
+    for(let page=2;page<=limit;page+=CONCURRENCY){
+      const numbers=Array.from({length:Math.min(CONCURRENCY,limit-page+1)},(_,i)=>page+i);
+      const results=await Promise.allSettled(numbers.map(fetchPage));
+      let batchFailed=false;
+      for(let i=0;i<results.length;i++){
+        const result=results[i];
+        if(result.status==="rejected"){batchFailed=true;continue;}
+        try{consume(result.value,numbers[i]);}catch{batchFailed=true;}
+      }
+      if(batchFailed){complete=false;break;}
+    }
+  } catch {
+    complete=false;
+  }
+  if(!successfulPages){
+    console.warn("[employment-collection]",{source:"nara",expected,received,retained:0,malformed,duplicate,complete:false});
+    throw new Error("나라일터 채용정보 조회 실패");
+  }
+  if(received!==expected||malformed||duplicate)complete=false;
+  const relevant=(job:UnifiedJob)=>NARA_RELEVANT.test(job.title+" "+job.company);
+  // 명시적으로 관련된 제목을 우선하고, 일반 제목도 상세조회로 2급 필수/우대 여부 확인.
+  const sorted=[...candidates.values()].sort((a,b)=>
+    Number(relevant(b))-Number(relevant(a))||
+    b.registeredAt.localeCompare(a.registeredAt));
+  const jobs=new Map<string,UnifiedJob>();
+  for(const job of sorted)if(relevant(job))jobs.set(job.id,job);
+  const targets=sorted.slice(0,DETAIL_LIMIT);
+  if(sorted.length>DETAIL_LIMIT)complete=false;
+  for(let i=0;i<targets.length;i+=CONCURRENCY){
+    const results=await Promise.allSettled(targets.slice(i,i+CONCURRENCY).map(enrichNaraJob));
+    for(const result of results){
+      if(result.status==="rejected"){detailFailed++;complete=false;continue;}
+      detailChecked++;
+      const job=result.value;
+      if(relevant(job)||job.qualification==="certified")jobs.set(job.id,job);
     }
   }
-}
-
-return {
-  jobs: [...jobs.values()],
-  complete,
-  fetchedAt: Date.now(),
-};
+  console.info("[employment-collection]",{
+    source:"nara",expected,received,retained:jobs.size,malformed,duplicate,
+    activeCandidates:candidates.size,detailChecked,detailFailed,complete
+  });
+  return {jobs:[...jobs.values()],complete,fetchedAt:Date.now()};
 }
 
 
@@ -512,7 +510,7 @@ async function collectWork24Preparing(): Promise<Collection> {
 
 async function fetchSource(source: CollectionSource): Promise<Collection> {
   const old = cache.get(source);
-  const ttl = source === "nara" || source === "work24Preparing" ? 60 * 60_000 : TTL;
+  const ttl = source === "nara" ? 6 * 60 * 60_000 : source === "work24Preparing" ? 60 * 60_000 : TTL;
   if (old && Date.now() - old.fetchedAt < ttl) return old;
     const background = source !== "work24";
   const partial = () => old && Date.now() - old.fetchedAt < ttl * 2
