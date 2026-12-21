@@ -296,7 +296,7 @@ function Field({label,children}:{label:string;children:React.ReactNode}) { retur
 const inputStyle="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none focus:border-blue-500";
 
 
-function CertificateWizard() {
+function CertificateWizard({ dateOnly = false }: { dateOnly?: boolean } = {}) {
     type Education =
     | "중졸"
     | "고졸"
@@ -1623,7 +1623,20 @@ const renderRequirementProgress = (
             </div>
           )}
 
-          {result && (
+          {result && dateOnly && (
+            <div className="rounded-2xl border border-blue-100 bg-white p-5 text-center">
+              <h3 className="text-sm font-bold text-slate-700">사회복지사 2급 자격증 신청 예상일</h3>
+              <p className="mt-3 text-3xl font-black text-blue-700">
+                {result.success && result.expectedApplicationYear && result.expectedApplicationMonth
+                  ? `${result.expectedApplicationYear}년 ${result.expectedApplicationMonth}월`
+                  : "개별 학습설계 필요"}
+              </p>
+              <p className="mt-3 text-xs leading-6 text-slate-500">
+                정상적인 이론수업·현장실습·행정절차 완료를 전제로 계산한 예상일입니다. 실제 신청 시기는 달라질 수 있습니다.
+              </p>
+            </div>
+          )}
+          {result && !dateOnly && (
             <>
               <div className="rounded-2xl border border-blue-100 bg-white p-5">
 
@@ -4027,6 +4040,37 @@ if (isConsultationEmbed) {
     <div className="min-h-screen bg-[#080b08] text-white">
       <div className="mx-auto max-w-[560px]">
         <ConsultationForm />
+      </div>
+    </div>
+  );
+}
+
+// Shared support dialogs. Do not include the consultation form in the date-only result.
+const supportParams = new URLSearchParams(window.location.search);
+const supportSection = supportParams.get("section");
+const supportEmbed = supportParams.get("embed") === "1" &&
+  (supportSection === "certificate" || supportSection === "practice" || supportSection === "jobs");
+
+if (supportEmbed) {
+  const closeSupport = () => {
+    if (window.parent !== window) window.parent.postMessage("welfare-support-close", window.location.origin);
+    else window.location.href = "/consultation";
+  };
+  return (
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900">
+      <div className="mx-auto max-w-[560px]">
+        {supportSection === "certificate" && <CertificateWizard dateOnly />}
+        {supportSection === "practice" && <PracticePage
+          portalToken={isPortalLoggedIn ? portalToken : ""}
+          loggedIn={isPortalLoggedIn}
+          onPortalLogin={setPortalToken}
+        />}
+        {supportSection === "jobs" && <LegacyEmploymentJobs
+          portalToken={isPortalLoggedIn ? portalToken : ""}
+          onPortalLogin={setPortalToken}
+          onSessionChange={setSession}
+          onBack={closeSupport}
+        />}
       </div>
     </div>
   );

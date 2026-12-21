@@ -379,3 +379,10 @@
   from { opacity: .5; transform: translate3d(-13px, 9px, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
+
+/* Shared public guidance: retain original vertical reveal with new posters. */
+.welfare-acquisition-guide.cl-guide-support{max-width:720px;padding:0;background:#fff}
+.welfare-acquisition-guide.cl-guide-support .cl-guide-intro{margin:0;padding:0}
+.welfare-acquisition-guide.cl-guide-support .cl-guide-intro .cl-support-poster{border:0;border-radius:0}
+.welfare-acquisition-guide.cl-guide-support .cl-support-section.cl-pale{background:#f2f7ff}
+.welfare-acquisition-guide.cl-guide-support .cl-guide-end{padding:22px;text-align:center;color:#075bd8;font-weight:800}

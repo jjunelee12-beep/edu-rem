@@ -3270,6 +3270,20 @@ async function completeStudentPortalAdministrativeProcedure(
    * student_administrative_procedures의
    * 동일 레코드를 조회한다.
    */
+    if (
+    isWithOneTrialMember(
+      Number(session.organizationId),
+      String(session.student?.clientName ?? ""),
+      String(session.student?.phone ?? "")
+    )
+  ) {
+    throwAppError(
+      ERROR_CODES.PERMISSION_DENIED,
+      "무료 체험 계정에서는 실제 행정절차 완료처리를 할 수 없습니다.",
+      403
+    );
+  }
+
   const currentProcedure =
     await db.getStudentAdministrativeProcedure({
       organizationId:
@@ -5556,6 +5570,20 @@ course: z.enum([
               ERROR_CODES.AUTH_REQUIRED,
               "학생일정포털 로그인이 필요합니다.",
               401
+            );
+          }
+
+                    if (
+            isWithOneTrialMember(
+              Number(session.organizationId),
+              String(session.student?.clientName ?? ""),
+              String(session.student?.phone ?? "")
+            )
+          ) {
+            throwAppError(
+              ERROR_CODES.PERMISSION_DENIED,
+              "무료 체험 계정에서는 실제 실습을 신청할 수 없습니다.",
+              403
             );
           }
 
