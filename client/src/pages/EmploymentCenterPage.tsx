@@ -1,5 +1,6 @@
 import ConsultationForm, { type PreStudyConsultation } from "@/components/ConsultationForm";
 import ConsultationPage from "@/pages/ConsultationPage";
+import FreeEducationPage from "@/components/FreeEducationPage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import PrivateCertificateSupportDialog from "@/components/PrivateCertificateSupportDialog";
 import SocialWelfareNewsSection from "@/components/SocialWelfareNewsSection";
@@ -7,6 +8,7 @@ import SocialWelfarePressSection from "@/components/SocialWelfarePressSection";
 import SocialWelfareReviewSection from "@/components/SocialWelfareReviewSection";
 import SocialWelfareLinksSection from "@/components/SocialWelfareLinksSection";
 import SocialWelfareSocialLinks from "@/components/SocialWelfareSocialLinks";
+import AcquisitionPreparationTools from "@/components/AcquisitionPreparationTools";
 import { trpc } from "@/lib/trpc";
 import EmploymentKakaoMap, {
   type EmploymentMapJob,
@@ -124,6 +126,21 @@ type Job = EmploymentMapJob & {
   detailUrl?: string;
   occupationCode?: string;
   distanceKm?: number;
+
+  source?: "work24" | "alio" | "welfare" | "nara";
+
+  qualification?:
+    | "preparing"
+    | "certified"
+    | "unknown";
+
+  institution?:
+    | "welfare"
+    | "public"
+    | "unknown";
+
+  qualificationText?: string;
+  dutyText?: string;
 };
 
 function readSession(): {token:string; expiresAt:number}|null {
@@ -144,7 +161,8 @@ type Section =
   | "volunteer"
     | "salary"
   | "careerTest"
-  | "benefits";
+    | "benefits"
+  | "freeEducation";
 const SECTION_LABEL: Record<Section,string> = {
   home: "사회복지 통합지원센터", jobs: "일자리 찾기", funds: "지원금 찾기",
   certificate: "자격증 신청 예상일", practice: "실습기관 찾기", resume: "이력서·자기소개서",
@@ -155,6 +173,7 @@ consultation: "사회복지사 2급 상담 신청",
   salary: "급여·호봉 정보",
   careerTest: "사회복지사 진로·성향 테스트",
 benefits: "자격증 활용백과",
+freeEducation: "무료 직무교육 찾기",
 };
 const CERTIFICATE_CARD = {
   key: "certificate" as const,
@@ -165,6 +184,13 @@ const CERTIFICATE_CARD = {
 };
 
 const MAIN_CARDS = [
+  {
+    key: "freeEducation" as Section,
+    icon: GraduationCap,
+    title: "무료 직무교육 찾기",
+    sub: "사회복지 관련 무료 교육정보",
+    tint: "bg-blue-50 text-blue-600",
+  },
     {
     key: "practiceSupport" as Section,
     icon: MapPinned,
@@ -3863,6 +3889,19 @@ setPracticeView("map");
 function ComparePage(){return <SectionShell><p className="text-sm text-slate-600">학습관리 서비스를 선택할 때 확인해야 할 항목입니다. 특정 기관의 실제 제공 여부는 상담 전에 확인하세요.</p>{[["학사일정","개인별 수업·실습·행정 일정 확인"],["과목 누락 예방","필수·선택 과목 및 기존 이수내역 검토"],["실습 준비","선이수 요건·실습기관·실습 예정월 확인"],["행정절차","학습자등록·학점인정·학위신청 안내"],["자격증 신청","예상 신청시기와 협회 신청절차 확인"],["학생 포털","학생이 직접 진행상황을 조회할 수 있는지"]].map(([a,b])=><div key={a} className="rounded-xl border bg-white p-4"><p className="font-bold">{a}</p><p className="mt-1 text-xs text-slate-500">{b}</p></div>)}</SectionShell>}
 export default function EmploymentCenterPage(){
 
+  const freeEducationStatus =
+    trpc.employmentCenter.freeEducationStatus.useQuery(
+      undefined,
+      {
+        retry: false,
+        refetchOnWindowFocus: false,
+        staleTime: 60_000,
+      }
+    );
+
+  const educationEnabled =
+    freeEducationStatus.data?.enabled === true;
+
   const [privacyOpen, setPrivacyOpen] = useState(false);
 const isConsultationEmbed = (() => {
   const params = new URLSearchParams(window.location.search);
@@ -4013,7 +4052,9 @@ if (isConsultationEmbed) {
 <span className="min-w-0"><span className="block truncate text-[11px] font-bold text-blue-600">사회복지 통합지원센터</span><span className="block truncate text-sm font-black">{section==="home"?"나에게 필요한 정보를 한눈에":SECTION_LABEL[section]}</span></span></button><div className="flex shrink-0 items-center gap-2"><a href="/portal/with-one" className="rounded-lg bg-blue-50 px-2.5 py-2 text-[11px] font-bold text-blue-700">학사관리시스템</a><button onClick={()=>setMenu(v=>!v)} className="rounded-lg border p-2" aria-label="메뉴"><SlidersHorizontal size={17}/></button></div></div>
 {menu && (
   <nav className="flex flex-col gap-1 border-t border-slate-100 bg-white px-4 py-3">
- {CARDS.map((c) => (
+ {CARDS.filter(
+  c => c.key !== "freeEducation" || educationEnabled
+).map((c) => (
   <button
     key={c.key}
     type="button"
@@ -4174,7 +4215,9 @@ if (isConsultationEmbed) {
   {
     title: "주요 서비스",
     label: "무료 이용",
-    cards: MAIN_CARDS,
+    cards: MAIN_CARDS.filter(
+  c => c.key !== "freeEducation" || educationEnabled
+),
   },
   {
     title: "등록자 지원 서비스",
@@ -4318,7 +4361,10 @@ go(c.key);
             size={18}
             className="shrink-0 text-slate-600"
           />
-                </a>
+                                </a>
+
+        <AcquisitionPreparationTools />
+
       </div>
     </section>
 
@@ -4363,6 +4409,10 @@ go(c.key);
   />
 )}
  {section==="funds"&&<FundWizard/>}
+
+{section === "freeEducation" && (
+  <FreeEducationPage />
+)}
  {section === "certificate" && (
   <CertificateWizard />
 )}
@@ -5021,6 +5071,32 @@ go(c.key);
 }
 
 
+type EmploymentQualification = "all" | "preparing" | "certified";
+type EmploymentInstitution = "all" | "welfare" | "public";
+function recruitmentSource(job: Job) {
+  if (job.source === "alio") return "잡알리오";
+  if (job.source === "welfare") return "사회복지시설정보시스템";
+  if (job.source === "nara") return "나라일터";
+
+  return "고용24";
+}
+function EmploymentFilters({ qualification, institution, onQualification, onInstitution }: {
+  qualification: EmploymentQualification; institution: EmploymentInstitution;
+  onQualification: (value: EmploymentQualification) => void;
+  onInstitution: (value: EmploymentInstitution) => void;
+}) {
+  return <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-white p-3.5">
+    <div><p className="mb-2 text-xs font-bold text-slate-700">자격증 보유 여부</p>
+    <div className="flex flex-wrap gap-1.5">
+      {([["all","전체"],["preparing","미소지·취득 준비 중"],["certified","2급 보유"]] as const).map(([v,label]) => <button key={v} type="button" aria-pressed={qualification===v} onClick={()=>onQualification(v)} className={`rounded-full border px-3 py-2 text-xs font-bold ${qualification===v?"border-blue-600 bg-blue-50 text-blue-700":"border-slate-200 text-slate-600"}`}>{label}</button>)}
+    </div></div>
+    <div><p className="mb-2 text-xs font-bold text-slate-700">기관 구분</p>
+    <div className="flex flex-wrap gap-1.5">
+      {([["all","전체"],["welfare","사회복지시설"],["public","공공기관"]] as const).map(([v,label]) => <button key={v} type="button" aria-pressed={institution===v} onClick={()=>onInstitution(v)} className={`rounded-full border px-3 py-2 text-xs font-bold ${institution===v?"border-blue-600 bg-blue-50 text-blue-700":"border-slate-200 text-slate-600"}`}>{label}</button>)}
+    </div></div>
+    {qualification==="preparing" && <p className="text-[11px] leading-5 text-slate-500">등록 사회복지시설의 보조업무 중 자격증 불필요 문구가 확인된 공고만 표시합니다. 실제 지원조건은 원문을 확인하세요.</p>}
+  </div>;
+}
 function PublicEmploymentJobs({
   onLogin,
   activeToken = "",
@@ -5043,6 +5119,8 @@ function PublicEmploymentJobs({
   nearbyPreparing?: boolean;
 }) {
     const [page, setPage] = useState(1);
+  const [qualification,setQualification] = useState<EmploymentQualification>("all");
+  const [institution,setInstitution] = useState<EmploymentInstitution>("all");
   const [bannerFailed, setBannerFailed] = useState(false);
 
   const isLoggedIn = Boolean(activeToken);
@@ -5054,12 +5132,14 @@ function PublicEmploymentJobs({
   >("latest");
 
   const jobsQuery =
-    trpc.employmentCenter.publicLatestJobs.useQuery(
-      { page, size: 10 },
+    trpc.employmentCenter.unifiedLatestJobs.useQuery(
+      { page, size: 10, qualification, institution },
       {
         retry: false,
         refetchOnWindowFocus: false,
         staleTime: 60_000,
+        refetchInterval: (query) =>
+          query.state.data?.refreshing ? 10000 : false,
       }
     );
 
@@ -5203,7 +5283,7 @@ function PublicEmploymentJobs({
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-[12px] font-bold text-blue-600">
-              고용24 채용정보
+              사회복지 분야 채용정보
             </p>
             <h2 className="mt-1 text-[19px] font-black">
               전국 채용공고
@@ -5255,6 +5335,10 @@ function PublicEmploymentJobs({
 
         </div>
 
+        {jobsQuery.data?.enabled && <EmploymentFilters qualification={qualification} institution={institution}
+          onQualification={v=>{setQualification(v);setPage(1);if(v==="preparing")setInstitution("welfare");}}
+          onInstitution={v=>{setInstitution(v);setPage(1);if(v==="public"&&qualification==="preparing")setQualification("all");}}/>}
+        {jobsQuery.data && !jobsQuery.data.complete && <p className="mt-3 text-xs text-amber-700">일부 출처 조회가 지연되었거나 수집 범위가 제한되어 있습니다.</p>}
         {jobsQuery.isLoading && (
           <div className="mt-5 rounded-xl bg-white p-8 text-center text-sm text-slate-500">
             채용공고를 불러오고 있습니다...
@@ -5294,6 +5378,7 @@ function PublicEmploymentJobs({
                 {job.company || "기관명 확인 필요"}
               </p>
 
+              <p className="mt-1 text-[10px] text-slate-500">{recruitmentSource(job)}</p>
               <h3 className="mt-1.5 line-clamp-2 min-h-[36px] text-[12px] font-extrabold leading-[18px]">
                 {job.title}
               </h3>
@@ -5387,7 +5472,7 @@ function PublicEmploymentJobs({
       </a>
 
       <p className="mt-5 text-center text-[11px] leading-5 text-slate-400">
-        채용정보 제공: 고용24
+        채용정보 출처: 고용24{jobsQuery.data?.enabled ? " · 잡알리오 · 나라일터 · 사회복지시설정보시스템" : ""}
         <br />
         실제 자격요건과 마감 여부는 원문에서 확인해주세요.
       </p>
@@ -5416,6 +5501,8 @@ const activeToken = portalToken || session?.token || "";
   const [showLogin,setShowLogin]=useState(false);
   const [loginError,setLoginError]=useState("");
   const [keyword,setKeyword]=useState("");
+  const [qualification,setQualification]=useState<EmploymentQualification>("all");
+  const [institution,setInstitution]=useState<EmploymentInstitution>("all");
   const [draftKeyword,setDraftKeyword]=useState("");
   const [draftAddress,setDraftAddress]=useState("");
   const [referencePoint,setReferencePoint]=useState<{lat:number;lng:number}|null>(null);
@@ -5427,18 +5514,23 @@ const locationRequestRef = useRef(0);
   const [bannerFailed,setBannerFailed]=useState(false);
   const [imageFailed,setImageFailed]=useState(false);
   const verify = trpc.studentPortal.login.useMutation();
- const jobsQuery = trpc.employmentCenter.nearbyJobs.useQuery(
+ const jobsQuery = trpc.employmentCenter.unifiedNearbyJobs.useQuery(
   {
     token: activeToken,
     lat: referencePoint?.lat ?? 37.5665,
     lng: referencePoint?.lng ?? 126.978,
+    qualification, institution,
   },
   {
     enabled: !!activeToken && !!referencePoint,
     refetchOnWindowFocus: false,
     retry: false,
     refetchInterval: (query) =>
-      query.state.data?.preparing ? 3000 : false,
+  query.state.data?.preparing
+    ? 3000
+    : query.state.data?.refreshing
+      ? 10000
+      : false,
   }
 );
   const jobs = useMemo<Job[]>(() => {
@@ -5446,6 +5538,9 @@ const locationRequestRef = useRef(0);
 
   return (jobsQuery.data.jobs || []) as Job[];
 }, [jobsQuery.data, referencePoint]);
+  const unlocatedJobs: Job[] = jobsQuery.data?.unlocatedJobs || [];
+  const selected = [...jobs,...unlocatedJobs].find(j=>j.id===selectedId)||null;
+  const isWork24Selected = !!selected && (!selected.source || selected.source==="work24");
   const detailQuery =
   trpc.employmentCenter.jobDetail.useQuery(
     {
@@ -5455,13 +5550,13 @@ const locationRequestRef = useRef(0);
     {
       enabled:
         Boolean(activeToken) &&
-        Boolean(selectedId) &&
+        Boolean(selectedId) && isWork24Selected &&
         showDetail,
       retry: false,
       refetchOnWindowFocus: false,
     }
   );
-  const selected=jobs.find(j=>j.id===selectedId)||null;
+
 const mapJobs = useMemo<Job[]>(
   () => jobs.filter((job) => {
     const q = keyword.trim().toLowerCase();
@@ -5888,6 +5983,9 @@ if (!activeToken) {
   </div>
 
         <form onSubmit={searchPlace} className="mt-5 flex gap-2"><div className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3.5"><MapPin size={19} className="shrink-0 text-blue-600"/><input value={draftAddress} onChange={e=>setDraftAddress(e.target.value)} placeholder="지역·주소 검색 (예: 서울 노원구)" className="min-w-0 flex-1 bg-transparent py-3.5 text-sm outline-none"/></div><button className="rounded-2xl bg-[#0967f6] px-4 text-sm font-bold text-white">검색</button><button type="button" onClick={findCurrentLocation} aria-label="현재 위치" className="rounded-2xl border border-slate-200 px-3 text-blue-600"><LocateFixed size={20}/></button></form>
+        {jobsQuery.data?.enabled && <EmploymentFilters qualification={qualification} institution={institution}
+          onQualification={v=>{setQualification(v);if(v==="preparing")setInstitution("welfare");setShowDetail(false);setSelectedId(null);}}
+          onInstitution={v=>{setInstitution(v);if(v==="public"&&qualification==="preparing")setQualification("all");setShowDetail(false);setSelectedId(null);}}/>}
       </header>
 
       <div className="relative h-[42vh] min-h-[280px] max-h-[470px] bg-slate-100">
@@ -5898,6 +5996,21 @@ if (!activeToken) {
   onSelectJob={selectJob}
   className="h-full w-full"
 />
+
+<div className="pointer-events-none absolute left-4 top-16 z-10 space-y-2 rounded-xl bg-white/95 px-3 py-2.5 text-[11px] font-semibold text-slate-700 shadow-md">
+  <div className="flex items-center gap-2">
+    <span className="h-2.5 w-2.5 rounded-full bg-[#0967F6]" />
+    사회복지시설
+  </div>
+  <div className="flex items-center gap-2">
+    <span className="h-2.5 w-2.5 rounded-full bg-[#7C3AED]" />
+    공공기관
+  </div>
+  <div className="flex items-center gap-2">
+    <span className="h-2.5 w-2.5 rounded-full bg-[#64748B]" />
+    기관 유형 미확인
+  </div>
+</div>
         <div className="pointer-events-none absolute left-4 top-4 rounded-full bg-white/95 px-3 py-2 text-xs font-extrabold text-blue-700 shadow-md">지도에 표시된 공고 {mapJobs.filter(
   job => job.latitude != null && job.longitude != null
 ).length}건</div>
@@ -5912,7 +6025,7 @@ if (!activeToken) {
   </span>
 </h2></div><div className="text-right">
   <p className="text-[11px] text-slate-400">
-    출처: 고용24
+    출처별 공고 표시
   </p>
   <p className="mt-1 text-[11px] text-slate-400">
     전체 공고 {total.toLocaleString()}건
@@ -5927,6 +6040,7 @@ if (!activeToken) {
     가까운 공고 {displayedCount}건
   </span>
 </div>
+        {jobsQuery.data && (!jobsQuery.data.complete || jobsQuery.data.failures.length>0) && <p className="mt-3 text-xs text-amber-700">일부 공고의 수집 또는 좌표 확인이 완료되지 않았습니다.</p>}
         {!referencePoint && (
   <p className="py-8 text-center text-sm text-slate-500">
     상단에서 주소를 검색하거나 현재 위치를 선택해주세요.
@@ -5974,9 +6088,14 @@ filtered.length === 0&&<p className="py-12 text-center text-sm text-slate-500">�
           const distance = job.distanceKm ?? null;
           return <button key={job.id} onClick={()=>selectJob(job)} className={`flex w-full gap-3 rounded-2xl border p-3.5 text-left transition-colors ${selectedId===job.id?"border-blue-400 bg-blue-50":"border-slate-100 bg-white shadow-[0_4px_16px_rgba(18,48,88,.05)]"}`}>
             <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-blue-50">{!imageFailed?<img src={COMPANY_IMAGE} alt="공통 복지시설 이미지" className="h-full w-full object-cover" onError={()=>setImageFailed(true)}/>:<div className="flex h-full w-full items-center justify-center text-blue-500"><BriefcaseBusiness size={26}/></div>}</div>
-            <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-blue-600">{job.company||"회사명 미표기"}</p><h3 className="mt-1 line-clamp-2 text-[14px] font-extrabold leading-snug">{job.title}</h3><p className="mt-2 flex items-start gap-1 text-xs text-slate-500"><MapPin size={13} className="mt-0.5 shrink-0"/><span className="line-clamp-1">{job.address||"근무지 확인 필요"}{distance!==null?` · ${distance.toFixed(1)}km`:""}</span></p><div className="mt-2 flex items-center justify-between gap-1"><span className="line-clamp-1 text-xs font-extrabold text-slate-800">{job.salary||"급여 정보 확인"}</span><span className="shrink-0 text-[11px] text-slate-400">{shortDate(job.closesAt)} 마감</span></div></div>
+            <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-blue-600">{job.company||"회사명 미표기"} · {recruitmentSource(job)}</p><h3 className="mt-1 line-clamp-2 text-[14px] font-extrabold leading-snug">{job.title}</h3><p className="mt-2 flex items-start gap-1 text-xs text-slate-500"><MapPin size={13} className="mt-0.5 shrink-0"/><span className="line-clamp-1">{job.address||"근무지 확인 필요"}{distance!==null?` · ${distance.toFixed(1)}km`:""}</span></p><div className="mt-2 flex items-center justify-between gap-1"><span className="line-clamp-1 text-xs font-extrabold text-slate-800">{job.salary||"급여 정보 확인"}</span><span className="shrink-0 text-[11px] text-slate-400">{shortDate(job.closesAt)} 마감</span></div></div>
           </button>;
         })}</div>
+        {unlocatedJobs.length>0 && <div className="mt-6">
+          <h3 className="text-sm font-black">전국 공고 · 실제 근무지 좌표 미확인</h3>
+          <p className="mt-1 text-xs text-slate-500">거리순 지도 대상이 아닌 공고입니다. 최대 30건을 표시하며 실제 근무지는 원문을 확인하세요.</p>
+          <div className="mt-3 space-y-2">{unlocatedJobs.filter(j=>!keyword || (j.company+" "+j.title+" "+j.address).includes(keyword)).map(job=><button key={job.id} type="button" onClick={()=>selectJob(job)} className="block w-full rounded-xl border border-slate-200 bg-white p-3 text-left"><p className="text-xs font-bold text-blue-600">{job.company} · {recruitmentSource(job)}</p><p className="mt-1 text-sm font-bold">{job.title}</p><p className="mt-1 text-xs text-slate-500">{job.address||"근무지 원문 확인"} · {shortDate(job.closesAt)} 마감</p></button>)}</div>
+        </div>}
         <a
   href={PRACTICE_URL}
   target="_blank"
@@ -6002,9 +6121,10 @@ filtered.length === 0&&<p className="py-12 text-center text-sm text-slate-500">�
     </div>
   )}
 </a>
-        <p className="mt-5 text-center text-[11px] leading-5 text-slate-400">채용공고는 고용24 제공 정보이며, 실제 채용 조건과 마감 여부는 해당 공고에서 확인해주세요. 주소 변환이 불가능한 공고는 지도에 표시되지 않을 수 있습니다.</p>
+        <p className="mt-5 text-center text-[11px] leading-5 text-slate-400">채용공고는 각 공식 출처 제공 정보이며, 실제 채용 조건과 마감 여부는 해당 공고에서 확인해주세요. 주소 변환이 불가능한 공고는 지도에 표시되지 않을 수 있습니다.</p>
       </section>}
-      {showDetail&&selected&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/45" onClick={()=>setShowDetail(false)}><div role="dialog" aria-modal="true" aria-label="채용공고 상세정보" onClick={e=>e.stopPropagation()} className="max-h-[82vh] w-full max-w-[560px] overflow-y-auto rounded-t-[28px] bg-white p-5 shadow-2xl"><div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-slate-200"/><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-bold text-blue-600">{selected.company}</p><h2 className="mt-2 text-xl font-black leading-snug">{selected.title}</h2></div><button onClick={()=>setShowDetail(false)} aria-label="닫기" className="rounded-full bg-slate-100 p-2"><X size={20}/></button></div><div className="mt-5 space-y-3 rounded-2xl bg-slate-50 p-4 text-sm"><p className="flex gap-2"><MapPin size={18} className="shrink-0 text-blue-600"/>{selected.address||"근무지 정보 없음"}</p><p className="flex gap-2"><BriefcaseBusiness size={18} className="shrink-0 text-blue-600"/>{selected.salary||"급여 확인 필요"}</p><p className="flex gap-2"><Clock3 size={18} className="shrink-0 text-blue-600"/>마감일 {shortDate(selected.closesAt)}</p>{selected.employmentType&&<p className="text-slate-600">고용형태: {selected.employmentType}</p>}</div><p className="mt-5 text-sm font-bold">공고 상세정보</p>{detailQuery.isLoading&&<p className="mt-2 text-sm text-slate-500">상세정보를 확인하는 중...</p>}{detailQuery.isError&&<p className="mt-2 text-xs text-slate-500">상세정보를 불러오지 못했습니다. 고용24 원문에서 확인해주세요.</p>}{detailQuery.isSuccess&&<p className="mt-2 text-xs text-slate-500">고용24 상세공고를 조회했습니다. 자세한 지원조건과 모집내용은 원문에서 확인해주세요.</p>}<a href={selected.detailUrl||`https://www.work24.go.kr/`} target="_blank" rel="noopener noreferrer" className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0967f6] px-5 py-4 text-sm font-black text-white">고용24에서 공고 확인하기 <ExternalLink size={17}/></a></div></div>}
+      {showDetail&&selected&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/45" onClick={()=>setShowDetail(false)}><div role="dialog" aria-modal="true" aria-label="채용공고 상세정보" onClick={e=>e.stopPropagation()} className="max-h-[82vh] w-full max-w-[560px] overflow-y-auto rounded-t-[28px] bg-white p-5 shadow-2xl"><div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-slate-200"/><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-bold text-blue-600">{selected.company}</p><h2 className="mt-2 text-xl font-black leading-snug">{selected.title}</h2></div><button onClick={()=>setShowDetail(false)} aria-label="닫기" className="rounded-full bg-slate-100 p-2"><X size={20}/></button></div><div className="mt-5 space-y-3 rounded-2xl bg-slate-50 p-4 text-sm"><p className="flex gap-2"><MapPin size={18} className="shrink-0 text-blue-600"/>{selected.source==="welfare"?"시설 주소: ":selected.source==="alio"?"공고 근무지역: ":""}{selected.address||"근무지 정보 없음"}</p><p className="flex gap-2"><BriefcaseBusiness size={18} className="shrink-0 text-blue-600"/>{selected.salary||"급여 확인 필요"}</p><p className="flex gap-2"><Clock3 size={18} className="shrink-0 text-blue-600"/>마감일 {shortDate(selected.closesAt)}</p>{selected.employmentType&&<p className="text-slate-600">고용형태: {selected.employmentType}</p>}</div><p className="mt-5 text-sm font-bold">공고 상세정보</p>{!isWork24Selected&&<div className="mt-3 space-y-3 text-sm text-slate-600"><p>출처: {recruitmentSource(selected)}</p>{selected.qualificationText&&<p className="whitespace-pre-wrap">응시자격: {selected.qualificationText}</p>}{selected.dutyText&&<p className="whitespace-pre-wrap">담당업무: {selected.dutyText}</p>}</div>}{isWork24Selected&&detailQuery.isLoading&&<p className="mt-2 text-sm text-slate-500">상세정보를 확인하는 중...</p>}{isWork24Selected&&detailQuery.isError&&<p className="mt-2 text-xs text-slate-500">상세정보를 불러오지 못했습니다. 고용24 원문에서 확인해주세요.</p>}{isWork24Selected&&detailQuery.isSuccess&&<p className="mt-2 text-xs text-slate-500">고용24 상세공고를 조회했습니다. 자세한 지원조건과 모집내용은 원문에서 확인해주세요.</p>}<a href={selected.detailUrl||(selected.source==="alio"?"https://job.alio.go.kr/":selected.source==="welfare"?"https://www.w4c.go.kr/":"https://www.work24.go.kr/")} target="_blank" rel="noopener noreferrer" className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0967f6] px-5 py-4 text-sm font-black text-white">{recruitmentSource(selected)} {selected.detailUrl?"공고 확인하기":"홈페이지에서 검색하기"} <ExternalLink size={17}/></a></div></div>}
     </div>
   </div>;
 }
+

@@ -74,6 +74,16 @@ import {
 } from "./work24.service";
 
 import {
+  getUnifiedJobs,
+  getUnifiedNearbyJobs,
+} from "./employment-public.service";
+
+import {
+  getFreeEducation,
+  isFreeEducationEnabled,
+} from "./free-education.service";
+
+import {
   updateAdministrativeProcedure,
 } from "./administrative-procedure.service";
 
@@ -3685,6 +3695,29 @@ export const appRouter = router({
   // ─── 위드원교육 취업정보센터 ─────────────────────
   employmentCenter: router({
 
+  freeEducationStatus: publicProcedure
+    .query(() => ({
+      enabled: isFreeEducationEnabled(),
+    })),
+
+  publicFreeEducation: publicProcedure
+    .input(
+      z.object({
+        region: z.string().trim().max(80).default(""),
+
+        mode: z
+          .enum(["all", "online", "offline"])
+          .default("all"),
+
+        page: z.number().int().min(1).max(1000).default(1),
+
+        size: z.number().int().min(1).max(20).default(10),
+      })
+    )
+    .query(async ({ input }) => {
+      return getFreeEducation(input);
+    }),
+
 
     // 전국 실습기관 8개 미리보기
     publicPracticePreview: publicProcedure.query(async () => {
@@ -3946,11 +3979,50 @@ return {
       }),
 
  
-    /**
-     * 비로그인 공개용 전국 채용공고 목록
-     * 기존 고용24 목록 조회 서비스를 재사용한다.
-     */
-    publicLatestJobs: publicProcedure
+    // 통합 전국 채용공고 조회
+unifiedLatestJobs: publicProcedure
+  .input(
+    z.object({
+      page: z.number().int().min(1).max(1000).default(1),
+      size: z.number().int().min(1).max(20).default(10),
+
+      qualification: z
+        .enum(["all", "preparing", "certified"])
+        .default("all"),
+
+      institution: z
+        .enum(["all", "welfare", "public"])
+        .default("all"),
+    })
+  )
+  .query(async ({ input }) => {
+    return getUnifiedJobs(input);
+  }),
+
+// 등록회원 전용 통합 주변 채용공고 조회
+unifiedNearbyJobs: publicProcedure
+  .input(
+    z.object({
+      token: z.string().min(1).max(1000),
+      lat: z.number().finite().min(-90).max(90),
+      lng: z.number().finite().min(-180).max(180),
+
+      qualification: z
+        .enum(["all", "preparing", "certified"])
+        .default("all"),
+
+      institution: z
+        .enum(["all", "welfare", "public"])
+        .default("all"),
+    })
+  )
+  .query(async ({ input }) => {
+    await verifyUnifiedEmploymentToken(input.token);
+
+    return getUnifiedNearbyJobs(input);
+  }),
+
+publicLatestJobs: publicProcedure
       .input(
         z.object({
           page: z.number().int().min(1).max(1000).default(1),
@@ -8686,6 +8758,45 @@ learningProgress,
                   })
                 ),
 
+
+              administrativeSchedule: {
+                referenceDate:
+                  portalEngine.administrativeTimeline
+                    ?.referenceDate ?? null,
+
+                learnerRegistrationWindow:
+                  portalEngine.administrativeTimeline
+                    ?.learnerRegistration
+                    ?.plannedWindow ?? null,
+
+                learnerRegistrationNextWindow:
+                  portalEngine.administrativeTimeline
+                    ?.learnerRegistration
+                    ?.nextAvailableWindow ?? null,
+
+                creditRecognitionWindow:
+                  portalEngine.administrativeTimeline
+                    ?.canCalculate === true &&
+                  portalEngine.administrativeTimeline
+                    ?.academicCompletionDate
+                    ? portalEngine.administrativeTimeline
+                        .creditRecognition.nextAvailableWindow
+                    : null,
+
+                degreeApplicationWindow:
+                  degreeApplication.required === true &&
+                  portalEngine.administrativeTimeline
+                    ?.canCalculate === true
+                    ? degreeApplication.applicationWindow
+                    : null,
+
+                degreeAwardLabel:
+                  degreeApplication.required === true &&
+                  portalEngine.administrativeTimeline
+                    ?.canCalculate === true
+                    ? degreeApplication.estimatedAwardLabel
+                    : null,
+              },
 
               /**
                * -------------------------------------------------

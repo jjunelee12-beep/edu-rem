@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRoute } from "wouter";
-import { UsersRound, ChevronRight } from "lucide-react";
+import {
+  UsersRound,
+  ChevronRight,
+  CheckCircle2,
+  CalendarDays,
+  ClipboardList,
+  MapPin,
+  ShieldCheck,
+  MessageCircle,
+} from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import StudentPortalCommunity from "./StudentPortalCommunity";
 
@@ -1313,6 +1322,16 @@ const practicePrerequisite =
           />
         )}
 
+        {activeTab === "administration" &&
+          myWork &&
+          !myWorkQuery.isLoading &&
+          !myWorkQuery.isError && (
+            <PortalProcedureScheduleNotice
+              myWork={myWork}
+              view={administrationView}
+            />
+          )}
+
 
         {(
   activeTab === "myWork" ||
@@ -1369,6 +1388,14 @@ myWorkQuery.isError ? (
                 "administration"
               )
             }
+
+            onAdministrativeStep={step => {
+              handleBottomTab("administration");
+              setAdministrationView(step);
+            }}
+
+            onSafety={() => goMyWork("safety")}
+
             onCommunity={() =>
               handleBottomTab(
                 "community"
@@ -2072,307 +2099,295 @@ function PortalTrialBanner({
 }
 
 
-function PortalHomeView({
-  student,
-  myWork,
-  primaryColor,
-  onMyWork,
-  onPractice,
-  onAdministration,
-  onCommunity,
-  onLogout,
-  logoutPending,
-}: {
-  student:
-    any;
+type PortalScheduleStep = Exclude<AdministrationView, "list">;
 
-  myWork:
-    any;
+type PortalScheduleRow = {
+  view: PortalScheduleStep;
+  name: string;
+  timing: string;
+  status: "완료" | "진행 중" | "예정" | "확인 필요" | "해당 없음";
+  note?: string;
+  actionable: boolean;
+};
 
-  primaryColor:
-    string;
+function buildPortalScheduleRows(myWork: any): PortalScheduleRow[] {
+  if (!myWork) return [];
+  const schedule = myWork.administrativeSchedule;
+  const expected = myWork.expectedQualification;
+  const degree = myWork.degreeApplication;
+  const qualification = myWork.qualificationApplication;
+  const referenceMonth = schedule?.referenceDate?.slice(0, 7);
+  const quarterMonth = (window: any) => window
+    ? `${window.year}-${String(window.month).padStart(2, "0")}`
+    : null;
+  const quarterPast = (window: any) => {
+    const month = quarterMonth(window);
+    return Boolean(month && referenceMonth && month < referenceMonth);
+  };
+  const row = (
+    view: PortalScheduleStep,
+    procedureType: string,
+    name: string,
+    timing: string | null | undefined,
+    options: {
+      applicable?: boolean;
+      actionable?: boolean;
+      review?: boolean;
+      note?: string;
+    } = {}
+  ): PortalScheduleRow => {
+    const procedure = myWork.administrativeProcedures?.find(
+      (entry: any) => entry.procedureType === procedureType
+    );
+    const completed = procedure?.status === "completed";
+    const status = completed
+      ? "완료"
+      : options.applicable === false
+        ? "해당 없음"
+        : procedure?.status === "review_required" || options.review || !timing
+          ? "확인 필요"
+          : procedure?.status === "in_progress"
+            ? "진행 중"
+            : "예정";
+    return {
+      view,
+      name,
+      timing: completed
+        ? (formatPortalDateTime(procedure.completedAt) || "완료 기록 확인")
+        : options.applicable === false
+          ? "신청 대상 아님"
+          : timing || "일정 확인 중",
+      status,
+      note: completed || options.applicable === false ? undefined : options.note,
+      actionable: options.actionable !== false && options.applicable !== false,
+    };
+  };
+  const learnerWindow = schedule?.learnerRegistrationWindow;
+  const learnerPast = quarterPast(learnerWindow);
+  const creditWindow = schedule?.creditRecognitionWindow;
+  const degreeWindow = schedule?.degreeApplicationWindow;
+  const degreePast = Boolean(degreeWindow?.endDate && schedule?.referenceDate
+    && degreeWindow.endDate < schedule.referenceDate);
+  const qualificationDate = expected?.academicCompletionDate && expected?.canCalculate
+    ? expected?.label : null;
+  const qualificationPast = Boolean(expected?.date && referenceMonth
+    && String(expected.date).slice(0, 7) < referenceMonth);
+  return [
+    row("learnerRegistration", "learner_registration", "학습자등록", learnerWindow?.label, {
+      review: learnerPast,
+      note: learnerPast
+        ? `기존 예정월 경과 · 다음 예정 회차 ${schedule?.learnerRegistrationNextWindow?.label || "확인 필요"}`
+        : "최초 개강일 기준",
+    }),
+    row("creditRecognition", "credit_recognition", "학점인정신청", creditWindow?.label, {
+      review: quarterPast(creditWindow),
+      note: "최종 수업 종료 및 학점보고 후",
+    }),
+    row("degreeApplication", "degree_application", "학위신청", degreeWindow?.label, {
+      applicable: degree?.required !== false,
+      actionable: degree?.required === true,
+      review: degree?.required == null || degreePast,
+      note: schedule?.degreeAwardLabel
+        ? `${schedule.degreeAwardLabel} 학위수여 예정`
+        : undefined,
+    }),
+    row("qualificationApplication", "qualification_application", "자격증 신청", qualificationDate, {
+      applicable: expected?.applicationBasis !== "not_applicable",
+      actionable: qualification?.supported === true,
+      review: qualificationPast,
+      note: qualification?.supported === true ? undefined : "상세 신청방법은 담당자 확인",
+    }),
+  ];
+}
 
-  onMyWork:
-    () => void;
-
-  onPractice:
-    () => void;
-
-  onAdministration:
-    () => void;
-
-  onCommunity:
-    () => void;
-
-  onLogout:
-    () => void;
-
-  logoutPending:
-    boolean;
-}) {
-  const expectedLabel =
-    myWork
-      ?.expectedQualification
-      ?.label ||
-    "일정 확인 중";
-
-  const overallProgress =
-    typeof myWork
-      ?.overallProgress
-      ?.percent ===
-      "number"
-      ? myWork
-          .overallProgress
-          .percent
-      : null;
-
+function PortalScheduleStatus({ status }: { status: PortalScheduleRow["status"] }) {
+  const tone =
+    status === "완료" ? "bg-emerald-50 text-emerald-700" :
+    status === "확인 필요" ? "bg-amber-50 text-amber-700" :
+    status === "진행 중" ? "bg-blue-50 text-blue-700" :
+    "bg-slate-100 text-slate-500";
   return (
-    <main className="pb-28">
-      <section className="relative h-[285px] overflow-hidden">
-        <img
-          src={PORTAL_IMAGES.home}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/5 via-black/5 to-black/45" />
-
-        <div className="absolute inset-x-0 bottom-0 px-5 pb-6 text-white">
-          <div className="text-[15px] font-bold drop-shadow-sm">
-            안녕하세요,
-          </div>
-          <div className="mt-1 text-[30px] font-extrabold tracking-[-0.035em] drop-shadow-sm">
-            {student.clientName ||
-              "회원"}
-            님 👋
-          </div>
-          <div className="mt-2 text-[15px] font-medium text-white/90 drop-shadow-sm">
-            {student.course ||
-              "등록 과정"}
-          </div>
-        </div>
-      </section>
-
-      <div className="px-5 pt-6">
-        <button
-          type="button"
-          onClick={
-            onMyWork
-          }
-          className="w-full border-b border-slate-200 pb-6 text-left"
-        >
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <div className="text-[15px] font-bold text-slate-500">
-                예상 자격증 신청일
-              </div>
-              <div
-                className="mt-1 text-[28px] font-extrabold tracking-[-0.03em]"
-                style={{
-                  color:
-                    primaryColor,
-                }}
-              >
-                {expectedLabel}
-              </div>
-              <div className="mt-1 text-sm font-medium text-slate-400">
-                현재 등록된 일정 기준입니다.
-              </div>
-            </div>
-
-            <div className="text-3xl font-light text-slate-300">
-              ›
-            </div>
-          </div>
-        </button>
-
-        <section className="border-b border-slate-200 py-6">
-          <div className="flex items-end justify-between gap-4">
-            <div className="text-[18px] font-extrabold text-slate-950">
-              전체 진행률
-            </div>
-
-            <div
-              className="text-[26px] font-extrabold"
-              style={{
-                color:
-                  primaryColor,
-              }}
-            >
-              {overallProgress !==
-              null
-                ? `${overallProgress}%`
-                : "확인 중"}
-            </div>
-          </div>
-
-          <div className="mt-4 h-3 overflow-hidden rounded-full bg-slate-200">
-            {overallProgress !==
-            null ? (
-              <div
-                className="h-full rounded-full transition-all"
-                style={{
-                  width:
-                    `${Math.min(
-                      100,
-                      Math.max(
-                        0,
-                        overallProgress
-                      )
-                    )}%`,
-                  backgroundColor:
-                    primaryColor,
-                }}
-              />
-            ) : null}
-          </div>
-
-          <div className="mt-2 text-[13px] font-medium leading-5 text-slate-400">
-            {overallProgress !==
-            null
-              ? "최초 실제 개강일부터 예상 자격증 신청시점까지의 진행률입니다."
-              : "실제 개강일과 예상 신청일을 확인하면 자동으로 표시됩니다."}
-          </div>
-        </section>
-
-        <section className="py-6">
-          <div className="text-[19px] font-extrabold text-slate-950">
-            내 업무
-          </div>
-
-          <div className="mt-2 divide-y divide-slate-200 border-y border-slate-200">
-            <PortalMenuRow
-              icon="▣"
-              title="마이 업무"
-              description="학기현황 및 취득요건 확인"
-              onClick={
-                onMyWork
-              }
-            />
-
-            <PortalMenuRow
-              icon="↗"
-              title="실습"
-              description="실습 진행상황 및 안내"
-              onClick={
-                onPractice
-              }
-            />
-
-            <PortalMenuRow
-              icon="✓"
-              title="행정절차"
-              description="신청현황 및 절차 가이드"
-              onClick={
-                onAdministration
-              }
-            />
-
-            <PortalMenuRow
-              icon="◎"
-              title="커뮤니티"
-              description="공지사항 및 자료 확인"
-              onClick={
-                onCommunity
-              }
-            />
-          </div>
-        </section>
-
-        {myWork
-          ?.safetyCheck ? (
-          <section className="border-t border-slate-200 py-6">
-            <div className="flex items-start gap-4">
-              <div
-                className={
-                  myWork
-                    .safetyCheck
-                    .safe
-                    ? "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-lg font-extrabold text-emerald-700"
-                    : "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-100 text-lg font-extrabold text-amber-700"
-                }
-              >
-                {myWork
-                  .safetyCheck
-                  .safe
-                  ? "✓"
-                  : "!"}
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="text-[17px] font-extrabold text-slate-950">
-                  설계 안전검사
-                </div>
-                <div className="mt-1 text-[14px] font-medium leading-6 text-slate-500">
-                  {
-                    myWork
-                      .safetyCheck
-                      .title
-                  }
-                </div>
-              </div>
-            </div>
-          </section>
-        ) : null}
-
-        <button
-          type="button"
-          disabled={
-            logoutPending
-          }
-          onClick={
-            onLogout
-          }
-          className="mt-2 w-full py-4 text-sm font-bold text-slate-400 disabled:opacity-50"
-        >
-          {logoutPending
-            ? "로그아웃 중..."
-            : "로그아웃"}
-        </button>
-      </div>
-    </main>
+    <span className={`shrink-0 rounded-md px-2 py-1 text-[11px] font-semibold ${tone}`}>
+      {status}
+    </span>
   );
 }
 
-function PortalMenuRow({
-  icon,
-  title,
-  description,
-  onClick,
+function PortalScheduleItem({
+  row, onClick,
 }: {
-  icon:
-    string;
-  title:
-    string;
-  description:
-    string;
-  onClick:
-    () => void;
+  row: PortalScheduleRow;
+  onClick?: () => void;
 }) {
+  const content = (
+    <>
+      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${row.status === "완료" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+        {row.status === "완료" ? <CheckCircle2 size={18} /> : <CalendarDays size={18} />}
+      </div>
+      <div className="min-w-0 flex-1 text-left">
+        <p className="text-[13px] font-bold text-slate-800">{row.name}</p>
+        <p className="mt-1 break-words text-[14px] font-semibold text-slate-900">{row.timing}</p>
+        {row.note && <p className="mt-1 text-xs leading-4 text-slate-500">{row.note}</p>}
+      </div>
+      <PortalScheduleStatus status={row.status} />
+      {onClick && <ChevronRight size={16} className="shrink-0 text-slate-400" />}
+    </>
+  );
+  const className = "flex w-full items-center gap-2.5 py-3";
+  return onClick
+    ? <button type="button" className={className} onClick={onClick}>{content}</button>
+    : <div className={className}>{content}</div>;
+}
+
+function PortalProcedureScheduleNotice({
+  myWork, view,
+}: {
+  myWork: any;
+  view: AdministrationView;
+}) {
+  const rows = buildPortalScheduleRows(myWork);
+  const selected = view === "list" ? rows : rows.filter(row => row.view === view);
+  if (!selected.length) return null;
   return (
-    <button
-      type="button"
-      onClick={
-        onClick
-      }
-      className="flex min-h-[82px] w-full items-center gap-4 py-4 text-left active:bg-slate-50"
-    >
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-lg font-extrabold text-slate-700">
-        {icon}
-      </div>
-
-      <div className="min-w-0 flex-1">
-        <div className="text-[17px] font-extrabold text-slate-950">
-          {title}
+    <div className="px-4 pt-4">
+      <section className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+        <p className="text-sm font-bold text-slate-900">
+          {view === "list" ? "나의 행정절차 예정 일정" : "나의 신청 예정 일정"}
+        </p>
+        <div className="mt-2 divide-y divide-slate-100">
+          {selected.map(row => <PortalScheduleItem key={row.view} row={row} />)}
         </div>
-        <div className="mt-1 text-[13px] font-medium text-slate-500">
-          {description}
-        </div>
-      </div>
+        <p className="mt-2 text-xs leading-5 text-slate-500">
+          등록된 학습설계 기준 예상 일정입니다. 실제 접수기간과 신청요건은 공식 공지를 확인해주세요.
+          {" "}<a className="font-semibold text-blue-700 underline" href="https://www.cb.or.kr/" target="_blank" rel="noopener noreferrer">학점은행제 공식 홈페이지</a>
+        </p>
+      </section>
+    </div>
+  );
+}
 
-      <div className="text-2xl font-light text-slate-300">
-        ›
+function PortalHomeView({
+  student, myWork, primaryColor, onMyWork, onPractice,
+  onAdministration, onAdministrativeStep, onSafety, onCommunity, onLogout, logoutPending,
+}: {
+  student: any;
+  myWork: any;
+  primaryColor: string;
+  onMyWork: () => void;
+  onPractice: () => void;
+  onAdministration: () => void;
+  onAdministrativeStep: (step: PortalScheduleStep) => void;
+  onSafety: () => void;
+  onCommunity: () => void;
+  onLogout: () => void;
+  logoutPending: boolean;
+}) {
+  const expectedLabel = myWork?.expectedQualification?.label || "일정 확인 중";
+  const percent = myWork?.overallProgress?.percent;
+  const progress = typeof percent === "number" && Number.isFinite(percent)
+    ? Math.min(100, Math.max(0, percent)) : null;
+  const rows = buildPortalScheduleRows(myWork);
+  const next = rows.find(row => row.status !== "완료" && row.status !== "해당 없음");
+  const menus = [
+    { title: "마이 업무", description: "학기현황 · 취득요건", icon: ClipboardList, action: onMyWork },
+    { title: "실습", description: "배정현황 · 실습 안내", icon: MapPin, action: onPractice },
+    { title: "설계 안전검사", description: "학습설계 점검", icon: ShieldCheck, action: onSafety },
+    { title: "커뮤니티", description: "공지사항 · 자료", icon: MessageCircle, action: onCommunity },
+  ];
+  return (
+    <main className="bg-slate-50 pb-28">
+      <section className="relative h-[155px] overflow-hidden">
+        <img src={PORTAL_IMAGES.home} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/25 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 px-5 pb-5 text-white">
+          <p className="text-xs font-semibold text-white/90">안녕하세요,</p>
+          <p className="mt-1 text-[25px] font-extrabold tracking-tight">{student.clientName || "회원"}님</p>
+          <p className="mt-1 text-sm font-medium text-white/90">{student.course || "등록 과정"}</p>
+        </div>
+      </section>
+
+      <div className="space-y-4 px-4 pt-4">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4">
+          <button type="button" onClick={onMyWork} className="flex w-full items-center justify-between gap-3 text-left">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-500">예상 자격증 신청일</p>
+              <p className="mt-1 break-words text-[25px] font-extrabold tracking-tight" style={{ color: primaryColor }}>{expectedLabel}</p>
+              <p className="mt-1 text-xs text-slate-500">현재 등록된 학습설계 기준</p>
+            </div>
+            <ChevronRight size={18} className="shrink-0 text-slate-400" />
+          </button>
+          <div className="mt-4 border-t border-slate-100 pt-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold text-slate-700">전체 일정 진행률</span>
+              <span className="text-base font-extrabold" style={{ color: primaryColor }}>{progress === null ? "확인 중" : `${progress}%`}</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+              {progress !== null && <div className="h-full rounded-full" style={{ width: `${progress}%`, backgroundColor: primaryColor }} />}
+            </div>
+            <p className="mt-2 text-[11px] leading-4 text-slate-500">최초 실제 개강일부터 예상 신청일까지의 기간 기준입니다.</p>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[16px] font-extrabold text-slate-900">나의 행정절차 일정</h2>
+            <button type="button" onClick={onAdministration} className="flex items-center gap-0.5 text-xs font-semibold" style={{ color: primaryColor }}>
+              전체 가이드 <ChevronRight size={14} />
+            </button>
+          </div>
+          {next && (
+            <button type="button" onClick={next.actionable ? () => onAdministrativeStep(next.view) : onAdministration}
+              className="mt-3 flex w-full items-center gap-3 rounded-xl bg-blue-50 p-3 text-left">
+              <CalendarDays size={21} className="shrink-0 text-blue-700" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-semibold text-blue-700">다음 확인할 행정절차</p>
+                <p className="mt-1 text-sm font-bold text-slate-900">{next.name}</p>
+                <p className="mt-0.5 text-xs font-medium text-slate-600">{next.timing}</p>
+              </div>
+              <ChevronRight size={16} className="shrink-0 text-blue-700" />
+            </button>
+          )}
+          {rows.length ? (
+            <div className="mt-2 divide-y divide-slate-100">
+              {rows.map(row => <PortalScheduleItem key={row.view} row={row}
+                onClick={row.actionable ? () => onAdministrativeStep(row.view) : undefined} />)}
+            </div>
+          ) : <p className="py-5 text-center text-sm text-slate-500">행정절차 일정을 확인 중입니다.</p>}
+          <p className="mt-2 text-[11px] leading-4 text-slate-500">예상 일정이며 실제 접수일은 공식 공지 기준입니다.</p>
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-[16px] font-extrabold text-slate-900">내 학습관리</h2>
+          <div className="grid grid-cols-2 gap-2.5">
+            {menus.map(menu => (
+              <button type="button" key={menu.title} onClick={menu.action}
+                className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 text-left">
+                <div className="flex items-center justify-between gap-1">
+                  <menu.icon size={20} style={{ color: primaryColor }} />
+                  <ChevronRight size={14} className="text-slate-400" />
+                </div>
+                <p className="mt-2 text-sm font-bold text-slate-900">{menu.title}</p>
+                <p className="mt-1 text-[11px] leading-4 text-slate-500">{menu.description}</p>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {myWork?.safetyCheck && (
+          <button type="button" onClick={onSafety} className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left">
+            <ShieldCheck size={22} className={myWork.safetyCheck.safe ? "shrink-0 text-emerald-700" : "shrink-0 text-amber-700"} />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-slate-900">설계 안전검사 결과</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">{myWork.safetyCheck.title}</p>
+            </div>
+            <ChevronRight size={16} className="shrink-0 text-slate-400" />
+          </button>
+        )}
+        <button type="button" disabled={logoutPending} onClick={onLogout} className="w-full py-3 text-xs font-semibold text-slate-500 disabled:opacity-50">
+          {logoutPending ? "로그아웃 중..." : "로그아웃"}
+        </button>
       </div>
-    </button>
+    </main>
   );
 }
 

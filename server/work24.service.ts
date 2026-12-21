@@ -102,6 +102,47 @@ certLic: "6005946",
   };
 }
 
+/** 별도 시설 후보 검색. 기존 certLic=6005946 조회는 변경하지 않는다. */
+export type Work24FacilityCandidate = Work24Job & {
+  businessNumber: string;
+  workAddress: string;
+};
+export async function getWork24FacilityCandidates(options: {
+  keyword: string;
+  empTpGb: "1" | "2";
+  page: number;
+  size: number;
+}) {
+  const xml = await requestXml(LIST_URL, {
+    callTp: "L",
+    startPage: String(options.page),
+    display: String(options.size),
+    keyword: options.keyword,
+    empTpGb: options.empTpGb,
+  });
+  const root = xml?.wantedRoot;
+  if (!root) throw new Error("고용24 시설 후보 응답 형식 오류");
+  const total = Number(root.total);
+  if (!Number.isFinite(total) || total < 0) throw new Error("고용24 후보 건수 오류");
+  const items = root.wanted == null ? [] : Array.isArray(root.wanted) ? root.wanted : [root.wanted];
+  return {
+    total,
+    received: items.length,
+    jobs: items.map((item: any): Work24FacilityCandidate => {
+      const basic = str(item.basicAddr);
+      const street = str(item.strtnmCd);
+      const base = /[가-힣]/.test(street) ? street : basic;
+      const workAddress = [base, str(item.detailAddr)].filter(Boolean).join(" ");
+      return {
+        ...normalizeJob(item),
+        address: workAddress,
+        workAddress,
+        businessNumber: str(item.busino).replace(/\D/g, ""),
+      };
+    }).filter((job: Work24FacilityCandidate) => job.id && job.businessNumber.length === 10),
+  };
+}
+
 export async function getWork24JobDetail(wantedAuthNo: string) {
   if (!/^[A-Za-z0-9-]{5,50}$/.test(wantedAuthNo)) throw new Error("올바르지 않은 구인인증번호입니다.");
   return requestXml(DETAIL_URL, { callTp: "D", wantedAuthNo, infoSvc: "VALIDATION" });
@@ -121,7 +162,7 @@ const WORK24_ALL_JOBS_CACHE_MS = 15 * 60 * 1000;
 const WORK24_ALL_JOBS_MAX = 2000;
 const WORK24_ALL_JOBS_PAGE_SIZE = 100;
 
-type Work24AllJobsResult = {
+export type Work24AllJobsResult = {
   total: number;
   jobs: Work24Job[];
   complete: boolean;
@@ -510,10 +551,22 @@ function prepareWork24Locations(
   return pending;
 }
 
-export async function getWork24NearbyJobs(
-  referencePoint: { lat: number; lng: number }
+export async function getWork24NearbyJobs<
+  T extends Work24Job = Work24Job
+>(
+  referencePoint: { lat: number; lng: number },
+  snapshot?: Omit<Work24AllJobsResult, "jobs"> & {
+    jobs: T[];
+  }
 ) {
-  const result = await getWork24AllJobs();
+  const result =
+    snapshot ??
+    (await getWork24AllJobs() as Omit<
+      Work24AllJobsResult,
+      "jobs"
+    > & {
+      jobs: T[];
+    });
 
   const uniqueAddresses = [
     ...new Set(
@@ -593,14 +646,14 @@ export async function getWork24NearbyJobs(
       };
     })
     .filter(
-      (
-        job
-      ): job is Work24Job & {
-        latitude: number;
-        longitude: number;
-        distanceKm: number;
-      } => job !== null
-    )
+  (
+    job
+  ): job is T & {
+    latitude: number;
+    longitude: number;
+    distanceKm: number;
+  } => job !== null
+)
     .sort((a, b) => a.distanceKm - b.distanceKm)
     .slice(0, 30);
 

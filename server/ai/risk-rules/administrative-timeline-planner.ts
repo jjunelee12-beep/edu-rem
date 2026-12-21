@@ -75,6 +75,9 @@ academicCompletionDate:
         1 | 4 | 7 | 10
       >;
 
+        plannedWindow?:
+      AdministrativeQuarterWindow | null;
+
     nextAvailableWindow:
       AdministrativeQuarterWindow | null;
 
@@ -838,6 +841,17 @@ export function planAdministrativeTimeline(
         referenceDate.month,
     });
 
+  const scheduledStartDate =
+    params.semesterPlan.estimatedStudyStartDate;
+
+  const learnerRegistrationPlannedWindow =
+    typeof scheduledStartDate === "string" &&
+    toDateKey(scheduledStartDate) !== null
+      ? resolveNextQuarterWindow(
+          normalizeReferenceDate(scheduledStartDate)
+        )
+      : null;
+
   /**
    * 새로 자동 배치한 학기가 있으면
    * 그 마지막 학기를 최종 학기로 사용.
@@ -1268,6 +1282,9 @@ academicCompletionDate,
         7,
         10,
       ],
+
+            plannedWindow:
+        learnerRegistrationPlannedWindow,
 
       nextAvailableWindow:
         nextQuarterWindow,
