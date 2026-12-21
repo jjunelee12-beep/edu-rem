@@ -64,6 +64,17 @@ export type Work24Job = {
 };
 
 function str(v: unknown): string { return v == null ? "" : String(v).trim(); }
+function resolveWork24Address(item:any):string {
+  const basic=str(item.basicAddr), street=str(item.strtnmCd), detail=str(item.detailAddr);
+  const fullRoad=(value:string)=>/^[가-힣]+\s+.+(?:대로|로|길)\s*\d/.test(value);
+  // 기존 주소를 우선 유지하고, 도로명 상세주소가 실제 제공되는 경우만 보강한다.
+  for(const address of [basic,street]) {
+    if(fullRoad(address)) return address;
+    if(address && detail && fullRoad(address+" "+detail)) return address+" "+detail;
+  }
+  return basic||street||str(item.region);
+}
+
 function normalizeJob(item: any): Work24Job {
   const id = str(item.wantedAuthNo);
   const officialUrl = `https://m.work24.go.kr/wk/a/b/1500/empDetailAuthView.do?wantedAuthNo=${encodeURIComponent(id)}&infoTypeCd=VALIDATION&infoTypeGroup=tb_workinfoworknet`;
@@ -71,7 +82,7 @@ function normalizeJob(item: any): Work24Job {
     id,
     company: str(item.company),
     title: str(item.title),
-    address: str(item.basicAddr || item.strtnmCd || item.region),
+        address: resolveWork24Address(item),
     salary: str(item.sal),
     employmentType: str(item.empTpNm || item.empTpCd),
     registeredAt: str(item.regDt),
@@ -691,6 +702,9 @@ export async function getWork24NearbyJobs<
     // 좌표 변환이 완료된 공고부터 표시
 // 준비 중인 공고가 남아 있으면 다음 조회에서 갱신
 jobs,
+    unlocatedJobs:result.jobs
+      .filter(job=>!coordinates.get(job.address.trim()))
+      .slice(0,30),
   };
 }
 

@@ -6008,7 +6008,7 @@ if (!activeToken) {
   </div>
   <div className="flex items-center gap-2">
     <span className="h-2.5 w-2.5 rounded-full bg-[#64748B]" />
-    기관 유형 미확인
+    일자리
   </div>
 </div>
         <div className="pointer-events-none absolute left-4 top-4 rounded-full bg-white/95 px-3 py-2 text-xs font-extrabold text-blue-700 shadow-md">지도에 표시된 공고 {mapJobs.filter(
@@ -6083,7 +6083,13 @@ if (!activeToken) {
 !jobsQuery.isLoading &&
 !jobsQuery.isError &&
 !jobsQuery.data?.preparing &&
-filtered.length === 0&&<p className="py-12 text-center text-sm text-slate-500">검색 조건에 맞는 채용공고가 없습니다.</p>}
+!jobsQuery.data?.refreshing &&
+filtered.length === 0 &&
+unlocatedJobs.length === 0 && <p className="py-12 text-center text-sm text-slate-500">
+  {total === 0 ? "검색 조건에 맞는 채용공고가 없습니다." : "현재 지도에 표시 가능한 채용공고가 없습니다."}
+</p>}
+        {jobsQuery.data?.refreshing && <p className="mt-3 text-xs text-blue-700">다른 출처의 채용공고를 수집 중입니다. 조회되는 공고부터 표시합니다.</p>}
+        {jobs.some(job=>job.source==="welfare") && <p className="mt-3 text-xs text-slate-500">사회복지시설 출처 공고는 등록된 시설 주소 기준으로 표시됩니다. 실제 근무지는 원문을 확인하세요.</p>}
         <div className="mt-4 space-y-3">{filtered.map(job=>{
           const distance = job.distanceKm ?? null;
           return <button key={job.id} onClick={()=>selectJob(job)} className={`flex w-full gap-3 rounded-2xl border p-3.5 text-left transition-colors ${selectedId===job.id?"border-blue-400 bg-blue-50":"border-slate-100 bg-white shadow-[0_4px_16px_rgba(18,48,88,.05)]"}`}>
@@ -6092,8 +6098,8 @@ filtered.length === 0&&<p className="py-12 text-center text-sm text-slate-500">�
           </button>;
         })}</div>
         {unlocatedJobs.length>0 && <div className="mt-6">
-          <h3 className="text-sm font-black">전국 공고 · 실제 근무지 좌표 미확인</h3>
-          <p className="mt-1 text-xs text-slate-500">거리순 지도 대상이 아닌 공고입니다. 최대 30건을 표시하며 실제 근무지는 원문을 확인하세요.</p>
+                    <h3 className="text-sm font-black">전국 공고 · 위치 확인 필요</h3>
+          <p className="mt-1 text-xs text-slate-500">주소 또는 좌표를 확인 중이거나 근무지역만 제공된 공고입니다. 최대 30건을 표시하며 실제 근무지는 원문을 확인하세요.</p>
           <div className="mt-3 space-y-2">{unlocatedJobs.filter(j=>!keyword || (j.company+" "+j.title+" "+j.address).includes(keyword)).map(job=><button key={job.id} type="button" onClick={()=>selectJob(job)} className="block w-full rounded-xl border border-slate-200 bg-white p-3 text-left"><p className="text-xs font-bold text-blue-600">{job.company} · {recruitmentSource(job)}</p><p className="mt-1 text-sm font-bold">{job.title}</p><p className="mt-1 text-xs text-slate-500">{job.address||"근무지 원문 확인"} · {shortDate(job.closesAt)} 마감</p></button>)}</div>
         </div>}
         <a

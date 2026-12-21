@@ -53,47 +53,72 @@ export function normalizeFreeEducation(row: any, now = today()): FreeEducationCo
     phone:val(row.operPhoneNumber),startsAt,endsAt,applyFrom,applyUntil,applyMethod:val(row.rceptMthType),
     site:safeUrl(row.homepageUrl),referenceDate:date(row.referenceDate),fee:0 };
 }
-async function page(keyword:string,pageNo:number) {
+async function page(keyword:string,pageNo:number,field:"lctreNm"|"lctreCo") {
   const rawKey=process.env.PUBLIC_DATA_API_KEY?.trim();
   if (!rawKey) throw new Error("공공데이터 인증키 미설정");
   const url=new URL(ENDPOINT);
   url.searchParams.set("serviceKey",/%[0-9A-F]{2}/i.test(rawKey)?decodeURIComponent(rawKey):rawKey);
-  for (const [k,v] of Object.entries({pageNo:String(pageNo),numOfRows:String(PAGE_SIZE),type:"json",lctreNm:keyword,lctreCost:"0"})) url.searchParams.set(k,v);
+  // 수강료 값의 표현 차이로 원본이 탈락하지 않도록 서버 정규화에서 무료 여부를 검증한다.
+  for (const [k,v] of Object.entries({pageNo:String(pageNo),numOfRows:String(PAGE_SIZE),type:"json",[field]:keyword})) url.searchParams.set(k,v);
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),8000);
   try {
     const r=await fetch(url,{signal:controller.signal,headers:{Accept:"application/json"}});
-    if (!r.ok) throw new Error("평생학습 API HTTP 오류");
+    if (!r.ok) {
+      console.warn("[free-education-api]",{field,keyword,page:pageNo,status:r.status});
+      throw new Error("평생학습 API HTTP 오류");
+    }
     const data=await r.json();
     const root=data?.response ?? data;
     const code=val(root?.header?.resultCode);
     if (code==="03") return {items:[],total:0};
-    if (!["00","0"].includes(code) || !root.body) throw new Error("평생학습 API 응답 오류");
+    if (!["00","0"].includes(code) || !root.body) {
+      console.warn("[free-education-api]",{field,keyword,page:pageNo,code:/^[A-Z0-9_]{1,40}$/.test(code)?code:"UNKNOWN"});
+      throw new Error("평생학습 API 응답 오류");
+    }
     const raw=root.body.items;
-    const items=list(Array.isArray(raw)?raw:raw?.item ?? raw);
     const total=Number(root.body.totalCount);
+    const items=total===0?[]:list(Array.isArray(raw)?raw:raw?.item ?? raw);
     if (!Number.isFinite(total)||total<0||items.some(i=>!i || i.lctreNm==null)) throw new Error("평생학습 API 필드 확인 필요");
     return {items,total};
   } finally {clearTimeout(timer);}
 }
-async function collectKeyword(keyword:string) {
+
+async function collectKeyword(keyword:string,field:"lctreNm"|"lctreCo"="lctreNm") {
   const courses:FreeEducationCourse[]=[];
-  let received=0;
+  let received=0, total=0, freeCount=0;
+  const now=today();
   for(let p=1;p<=MAX_PAGES;p++){
-    const result=await page(keyword,p);
+    const result=await page(keyword,p,field);
+    total=result.total;
     if(result.total>received && result.items.length===0) throw new Error("불완전한 강좌 목록");
     received+=result.items.length;
-    for(const row of result.items){const course=normalizeFreeEducation(row);if(course)courses.push(course);}
-    if(received>=result.total)return {courses,complete:true};
+    for(const row of result.items){
+      if (/^(?:0(?:\.0+)?\s*(?:원)?|무료)$/.test(val(row.lctreCost))) freeCount++;
+      const course=normalizeFreeEducation(row,now);
+      if(course)courses.push(course);
+    }
+    if(received>=total)break;
   }
-  return {courses,complete:false};
+  const complete=received>=total;
+  console.info("[free-education-collection]",{field,keyword,total,received,freeCount,retained:courses.length,complete});
+  return {courses,complete};
 }
 async function snapshot():Promise<Snapshot>{
   if(cached && Date.now()-cached.fetchedAt<TTL)return cached;
   if(pending)return pending;
   if(Date.now()-failedAt<60_000) throw new Error("무료 직무교육 정보를 잠시 후 다시 조회해주세요.");
   const task=(async()=>{
-    const result=await Promise.allSettled(KEYWORDS.map(collectKeyword));
+    const groups=[
+      ...KEYWORDS.map(keyword=>({keyword,field:"lctreNm" as const})),
+      ...["사회복지","사례관리","복지시설","노인인권","장애인인권"].map(keyword=>({keyword,field:"lctreCo" as const})),
+    ];
+    const result:PromiseSettledResult<Awaited<ReturnType<typeof collectKeyword>>>[]=[];
+    for(let i=0;i<groups.length;i+=4) {
+      result.push(...await Promise.allSettled(
+        groups.slice(i,i+4).map(group=>collectKeyword(group.keyword,group.field))
+      ));
+    }
     const map=new Map<string,FreeEducationCourse>();
     let successes=0, complete=true;
     for(const r of result){

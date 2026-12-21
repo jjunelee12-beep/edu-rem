@@ -67,30 +67,68 @@ async function request(url: string, params: Record<string,string>, format: "json
   const key = process.env.PUBLIC_DATA_API_KEY?.trim();
   if (!key) throw new Error("공공데이터 인증키 미설정");
   const u = new URL(url);
-  // Decode already-encoded keys once; URLSearchParams encodes exactly once.
+  const endpoint = u.pathname;
   u.searchParams.set("serviceKey", /%[0-9A-F]{2}/i.test(key) ? decodeURIComponent(key) : key);
   for (const [k,v] of Object.entries(params)) u.searchParams.set(k,v);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(),12_000);
-  try {
-    const res = await fetch(u, { signal: controller.signal, headers: { Accept: format === "json" ? "application/json" : "application/xml" } });
-    if (!res.ok) throw new Error("공공 API HTTP 오류 " + res.status);
-    const body = await res.text();
-    if (format === "json") {
-      const data = JSON.parse(body);
-      if (!["200","00","0"].includes(val(data.resultCode))) throw new Error("공공 API 결과코드 오류");
-      return data;
-    }
-    const data = parser.parse(body)?.response;
-
-if (val(data?.header?.resultCode) === "03") {
-  return {
-    items: [],
-    totalCount: 0,
+  // 인증키, 전체 요청 URL, 원본 공고 개인정보는 로그에 남기지 않는다.
+  const report = (kind:string, status?:number, rawCode?:unknown) => {
+    const code = val(rawCode);
+    console.warn("[employment-api]", {
+      endpoint, kind, status,
+      code: /^[A-Z0-9_]{1,40}$/.test(code) ? code : undefined,
+    });
   };
-}
-    if (!data || !["00","0","200"].includes(val(data.header?.resultCode))) throw new Error("공공 API XML 결과코드 오류");
-    return data.body;
+  try {
+    const res = await fetch(u, { signal:controller.signal, headers:{Accept: format==="json"?"application/json":"application/xml"} });
+    const body = await res.text();
+    if (!res.ok) {
+      let code:unknown;
+      if (body.trim().startsWith("<")) {
+        const xml=parser.parse(body);
+        code=xml?.OpenAPI_ServiceResponse?.cmmMsgHeader?.returnReasonCode
+          ?? xml?.response?.header?.resultCode;
+      } else {
+        try { code=JSON.parse(body)?.resultCode; } catch {}
+      }
+      report("HTTP_ERROR",res.status,code);
+      throw new Error("공공 API HTTP 오류");
+    }
+    if (body.trim().startsWith("<")) {
+      const xml=parser.parse(body);
+      const root=xml?.response;
+      const code=val(root?.header?.resultCode ?? xml?.OpenAPI_ServiceResponse?.cmmMsgHeader?.returnReasonCode);
+      if (format==="json") {
+        report("UNEXPECTED_XML",res.status,code);
+        throw new Error("공공 API JSON 대신 XML 응답");
+      }
+      if (code==="03") return {items:[],totalCount:0};
+      if (!root || !["00","0","200"].includes(code) || !root.body) {
+        report("XML_RESULT_ERROR",res.status,code);
+        throw new Error("공공 API XML 결과코드 오류");
+      }
+      return root.body;
+    }
+    if (format!=="json") {
+      report("UNEXPECTED_RESPONSE",res.status);
+      throw new Error("공공 API XML 응답 형식 오류");
+    }
+    let data:any;
+    try { data=JSON.parse(body); } catch {
+      report("INVALID_JSON",res.status);
+      throw new Error("공공 API JSON 형식 오류");
+    }
+    const code=val(data?.resultCode);
+    if (!["200","00","0"].includes(code)) {
+      report("JSON_RESULT_ERROR",res.status,code);
+      throw new Error("공공 API 결과코드 오류");
+    }
+    return data;
+  } catch (error) {
+    if (controller.signal.aborted) report("TIMEOUT");
+    else if (error instanceof TypeError) report("NETWORK_ERROR");
+    throw error;
   } finally { clearTimeout(timer); }
 }
 export function normalizeAlio(item: any): UnifiedJob | null {
@@ -116,8 +154,8 @@ export function normalizeFacility(item: any): UnifiedJob | null {
     registeredAt: dateKey(item.regDt || item.accpBgnDe), closesAt,
     detailUrl: officialUrl(item.urllnk, ["www.w4c.go.kr","w4c.go.kr","www.welfare.go.kr","welfare.go.kr"]) ,
     occupationCode:val(item.rcrtFldCd), source:"welfare", institution:"welfare", qualification, qualificationText, dutyText,
-    // Facility's registered address is not necessarily the actual worksite.
-    mapEligible:false };
+        // 시설 주소 기준 표시. 실제 근무지는 공고 원문에서 확인.
+    mapEligible:!!recruitmentRoad(address) };
 }
 
 /** 나라일터 목록 응답: 실제 미리보기 XML의 필드명 기준. */
@@ -326,26 +364,46 @@ return {
 
 async function collect(source: "alio" | "welfare"): Promise<Collection> {
   const jobs: UnifiedJob[] = [];
-  let expected = 0, received = 0, complete = false;
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const params = { pageNo:String(page), numOfRows:String(PAGE_SIZE) };
-    const data = source === "alio"
-      ? await request("https://apis.data.go.kr/1051000/recruitment/list", {...params, ncsCdLst:"R600007", ongoingYn:"Y", resultType:"json"}, "json")
-      : await request("https://apis.data.go.kr/B554287/sclWlfrFcltInfoInqirService2/getFcltByJoInfo",params,"xml");
-    const items = source === "alio" ? arr(data.result) : arr(data?.items?.item);
-    expected = Number(data.totalCount);
-    if (!Number.isFinite(expected) || expected < 0 || (expected > received && items.length === 0)) throw new Error("비정상 페이지 응답");
-    if (items.length && !items.every(item => source === "alio"
-      ? item && item.sn != null && item.recrutPbancTtl != null
-      : item && item.seq != null && item.fcltNm != null)) throw new Error("공고 필드 구조 확인 필요");
-    received += items.length;
-    for (const item of items) {
-      const job = source === "alio" ? normalizeAlio(item) : normalizeFacility(item);
-      if (job && (source !== "welfare" || job.qualification !== "unknown" || /사회복지|복지사|돌봄|프로그램|사례관리|행정보조|사무보조|지원인력/.test(job.title+" "+job.dutyText))) jobs.push(job);
+  let received=0, expected=0, complete=false, malformed=0;
+  let successfulPages=0;
+  for (let page=1;page<=MAX_PAGES;page++) {
+    try {
+      const params={pageNo:String(page),numOfRows:String(PAGE_SIZE)};
+      const data=source==="alio"
+        ? await request("https://apis.data.go.kr/1051000/recruitment/list",
+            {...params,ncsCdLst:"R600007",ongoingYn:"Y",resultType:"json"},"json")
+        : await request("https://apis.data.go.kr/B554287/sclWlfrFcltInfoInqirService2/getFcltByJoInfo2",params,"xml");
+      const raw=source==="alio"?data?.result:data?.items?.item ?? data?.items;
+      expected=Number(data?.totalCount);
+      const items=expected===0?[]:arr(raw);
+      if (!Number.isFinite(expected)||expected<0||(expected>received&&!items.length)) {
+        console.warn("[employment-page]",{source,page,kind:"INVALID_PAGE",total:Number.isFinite(expected)?expected:null});
+        throw new Error("비정상 페이지 응답");
+      }
+      successfulPages++;
+      received+=items.length;
+      for (const item of items) {
+        if (!item || (source==="alio" ? item.sn==null || item.recrutPbancTtl==null : item.seq==null || item.fcltNm==null)) {
+          malformed++;
+          continue;
+        }
+        const job=source==="alio"?normalizeAlio(item):normalizeFacility(item);
+        if (!job) continue;
+        if (source==="welfare" && job.qualification==="unknown" &&
+          !/사회복지|복지사|돌봄|프로그램|사례관리|행정보조|사무보조|지원인력|생활재활교사|생활복지사|생활지도원/.test(
+            [job.title,job.dutyText,val(item.relateJssfc),val(item.rcrtFld)].join(" ")
+          )) continue;
+        jobs.push(job);
+      }
+      if (received>=expected) {complete=malformed===0;break;}
+    } catch (error) {
+      console.warn("[employment-page]",{source,page,kind:"PAGE_FAILED",received,retained:jobs.length});
+      if (!successfulPages) throw error;
+      break; // 이후 페이지 오류에도 먼저 수집된 공고는 보존
     }
-    if (received >= expected) { complete = true; break; }
   }
-  return { jobs, complete, fetchedAt: Date.now() };
+  console.info("[employment-collection]",{source,expected,received,retained:jobs.length,malformed,complete});
+  return {jobs,complete,fetchedAt:Date.now()};
 }
 /** 시설 정보와 고용24의 사업자번호·시설명·근무지 도로명 건물번호를 일치시킨다. */
 const normalizeName = (s: string) => s.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
@@ -360,7 +418,7 @@ export function verifiedFacility(candidate: Work24FacilityCandidate, facilities:
   return facilities.some(f => {
     const no=val(f.bizno).replace(/\D/g,"");
     const address=[val(f.fcltAddr),val(f.fcltDtl_1Addr),val(f.fcltDtl_2Addr)].filter(Boolean).join(" ");
-    return !!val(f.fcltCd) && !!val(f.fcltKindCd) &&
+    return !!(val(f.fcltCd)||val(f.srvInstId)) && !!val(f.fcltKindCd) &&
       no===candidate.businessNumber &&
       normalizeName(val(f.fcltNm))===normalizeName(candidate.company) &&
       roadKey(address)===road;
@@ -423,7 +481,7 @@ async function collectWork24Preparing(): Promise<Collection> {
     const existing=lookupCache.get(key);
     if(existing)return existing;
     const task=request(
-      "https://apis.data.go.kr/B554287/sclWlfrFcltInfoInqirService2/getFcltByBassInfoInqire",
+      "https://apis.data.go.kr/B554287/sclWlfrFcltInfoInqirService2/getFcltByBassInfoInqire2",
       {pageNo:"1",numOfRows:"30",fcltNm:name},"xml"
     ).then(body=>arr(body?.items?.item));
     lookupCache.set(key,task);
@@ -447,9 +505,7 @@ async function fetchSource(source: CollectionSource): Promise<Collection> {
   const old = cache.get(source);
   const ttl = source === "nara" || source === "work24Preparing" ? 60 * 60_000 : TTL;
   if (old && Date.now() - old.fetchedAt < ttl) return old;
-  const background =
-  source === "work24Preparing" ||
-  source === "nara";
+    const background = source !== "work24";
   const partial = () => old && Date.now() - old.fetchedAt < ttl * 2
     ? {...old,complete:false}
     : {jobs:[] as UnifiedJob[],complete:false,fetchedAt:Date.now()};
@@ -487,34 +543,131 @@ export function matches(job: UnifiedJob, f: JobFilters): boolean {
   if (f.qualification === "certified") return job.qualification === "certified";
   return true;
 }
-export async function getUnifiedSnapshot(filters: JobFilters = {}) {
-  const enabled = process.env.PUBLIC_RECRUITMENT_ENABLED === "true";
-  const sources: CollectionSource[] = enabled
-  ? ["work24", "alio", "welfare", "nara", "work24Preparing"]
-  : ["work24"];
-  const results = await Promise.allSettled(sources.map(fetchSource));
-  const failures: CollectionSource[] = [], incomplete: CollectionSource[] = [];
-  let fetchedAt = Date.now();
-  const byId = new Map<string,UnifiedJob>();
-  results.forEach((result,index) => {
-    if (result.status === "rejected") { failures.push(sources[index]); return; }
-    if (!result.value.complete) incomplete.push(sources[index]);
-    fetchedAt = Math.min(fetchedAt,result.value.fetchedAt);
-    for (const job of result.value.jobs) if ((!dateKey(job.closesAt) || dateKey(job.closesAt) >= today()) && matches(job,filters)) byId.set(job.id,job);
+/** 기관명·도로명과 건물번호를 맞추되, 다른 지역/지점은 합치지 않는다. */
+function recruitmentRoad(address:string):string {
+  if (!address) return "";
+  const aliases:Record<string,string>={
+    서울:"서울특별시",부산:"부산광역시",대구:"대구광역시",인천:"인천광역시",
+    광주:"광주광역시",대전:"대전광역시",울산:"울산광역시",세종:"세종특별자치시",
+    경기:"경기도",강원:"강원특별자치도",강원도:"강원특별자치도",
+    충북:"충청북도",충남:"충청남도",전북:"전북특별자치도",전라북도:"전북특별자치도",
+    전남:"전라남도",경북:"경상북도",경남:"경상남도",제주:"제주특별자치도",제주도:"제주특별자치도",
+  };
+  const normalized=address.normalize("NFKC").trim()
+    .replace(/^(\S+)(?=\s)/,first=>aliases[first]||first);
+  // 전국 어디에나 존재할 수 있는 도로명만으로는 동일 시설을 판단하지 않는다.
+  if (!/^(?:서울특별시|부산광역시|대구광역시|인천광역시|광주광역시|대전광역시|울산광역시|세종특별자치시|경기도|강원특별자치도|충청북도|충청남도|전북특별자치도|전라남도|경상북도|경상남도|제주특별자치도)\s/.test(normalized)) return "";
+  return roadKey(normalized);
+}
+
+function institutionKey(job:UnifiedJob):string {
+  const road=recruitmentRoad(job.address);
+  return job.company && road ? normalizeName(job.company)+"|"+road : "";
+}
+
+function recruitmentDuplicateKey(job:UnifiedJob):string {
+  const institution=institutionKey(job);
+  const end=dateKey(job.closesAt);
+  // 접수마감일 또는 상세 주소가 없다면 다른 공고와 함부로 합치지 않는다.
+  if (!institution || !job.title || !end) return "";
+  return [institution,normalizeName(job.title),end].join("|");
+}
+
+function mergeRecruitment(a:UnifiedJob,b:UnifiedJob):UnifiedJob {
+  // 근무지 좌표 사용이 가능한 공고, 특히 고용24를 우선 표시한다.
+  const rank=(job:UnifiedJob)=>job.mapEligible ? (job.source==="work24"?3:2):1;
+  const [main,other]=rank(b)>rank(a)?[b,a]:[a,b];
+  const institution=main.institution==="unknown"?other.institution:main.institution;
+  const qualification=main.qualification==="unknown"?other.qualification:
+    other.qualification==="unknown"||main.qualification===other.qualification?main.qualification:"unknown";
+  return {
+    ...main,
+    institution,
+    qualification,
+    salary:main.salary||other.salary,
+    employmentType:main.employmentType||other.employmentType,
+    // 원문 출처와 ID는 반드시 동일하게 유지
+    detailUrl:main.detailUrl,
+    qualificationText:main.qualificationText||other.qualificationText,
+    dutyText:main.dutyText||other.dutyText,
+  };
+}
+
+export function consolidateRecruitment(input:UnifiedJob[]):UnifiedJob[] {
+  // 동일 기관의 공식 시설 구인공고가 있다면 고용24의 동일 기관·주소 공고에도 시설 분류를 적용한다.
+  // 시설 기본정보 조회를 추가로 호출하지 않는다.
+  const types=new Map<string,Set<UnifiedJob["institution"]>>();
+  for (const job of input) {
+    const key=institutionKey(job);
+    if (!key || job.institution==="unknown") continue;
+    const known=types.get(key)||new Set<UnifiedJob["institution"]>();
+    known.add(job.institution);
+    types.set(key,known);
+  }
+
+  const byId=new Map<string,UnifiedJob>();
+  for (const raw of input) {
+    const known=types.get(institutionKey(raw));
+    const inferred=raw.institution==="unknown"&&known?.size===1?[...known][0]:raw.institution;
+    const job={...raw,institution:inferred};
+    const existing=byId.get(job.id);
+    byId.set(job.id,existing?mergeRecruitment(existing,job):job);
+  }
+
+  const result:UnifiedJob[]=[];
+  const buckets=new Map<string,UnifiedJob[]>();
+  for (const job of byId.values()) {
+    const key=recruitmentDuplicateKey(job);
+    if (!key) {result.push(job);continue;}
+    const bucket=buckets.get(key)||[];
+    bucket.push(job);
+    buckets.set(key,bucket);
+  }
+  for (const group of buckets.values()) {
+    // 같은 출처에 별도 ID가 여러 개 있으면 다른 모집일 가능성이 있어 유지한다.
+    if (new Set(group.map(job=>job.source)).size!==group.length) {
+      result.push(...group);
+      continue;
+    }
+    result.push(group.reduce(mergeRecruitment));
+  }
+  return result;
+}
+
+export async function getUnifiedSnapshot(filters:JobFilters={}) {
+  const enabled=process.env.PUBLIC_RECRUITMENT_ENABLED==="true";
+  const sources:CollectionSource[]=enabled
+    ? ["work24","alio","welfare","nara","work24Preparing"]
+    : ["work24"];
+  const results=await Promise.allSettled(sources.map(fetchSource));
+  const failures:CollectionSource[]=[],incomplete:CollectionSource[]=[];
+  let fetchedAt=Date.now();
+  const collected:UnifiedJob[]=[];
+  results.forEach((result,index)=>{
+    const source=sources[index];
+    if (result.status==="rejected") {failures.push(source);return;}
+    // 다른 출처가 기다리는 동안 백그라운드 수집이 끝난 경우 최신 캐시를 사용한다.
+    const latest=cache.get(source);
+    const value=!pending.has(source)&&latest&&latest.fetchedAt>=result.value.fetchedAt
+      ? latest : result.value;
+    if (!pending.has(source)&&Date.now()-(failedAt.get(source)||0)<60_000) failures.push(source);
+    if (!value.complete) incomplete.push(source);
+    fetchedAt=Math.min(fetchedAt,value.fetchedAt);
+    for (const job of value.jobs) {
+      const end=dateKey(job.closesAt);
+      if (!end || end>=today()) collected.push(job);
+    }
   });
-  if (failures.length === sources.length) throw new Error("채용정보를 불러오지 못했습니다.");
-  // Conservative cross-source dedup: identical institution, title, full address and deadline.
-  const keys = new Set<string>();
-  const norm = (s: string) => s.normalize("NFKC").replace(/\s+/g,"").toLowerCase();
-  const jobs = [...byId.values()].sort((a,b) => dateKey(b.registeredAt).localeCompare(dateKey(a.registeredAt))).filter(j => {
-    if (!j.company || !j.title || !j.address || !dateKey(j.closesAt)) return true;
-    const key = [j.company,j.title,j.address,dateKey(j.closesAt)].map(norm).join("|");
-    if (keys.has(key)) return false;
-    keys.add(key); return true;
-  });
-  return { jobs, total:jobs.length, complete:!failures.length && !incomplete.length, fetchedAt, failures,incomplete, refreshing:
-  pending.has("work24Preparing") ||
-  pending.has("nara") };
+  if (failures.length===sources.length) throw new Error("채용정보를 불러오지 못했습니다.");
+  // 출처 통합, 기관 유형 보강, 중복 제거를 끝낸 뒤 최종 필터 적용
+  const jobs=consolidateRecruitment(collected)
+    .filter(job=>matches(job,filters))
+    .sort((a,b)=>dateKey(b.registeredAt).localeCompare(dateKey(a.registeredAt)));
+  return {
+    jobs,total:jobs.length,complete:!failures.length&&!incomplete.length,
+    fetchedAt,failures,incomplete,
+    refreshing:sources.some(source=>pending.has(source)),
+  };
 }
 export async function getUnifiedJobs(input: JobFilters & { page:number; size:number }) {
   if (process.env.PUBLIC_RECRUITMENT_ENABLED !== "true") {
@@ -535,5 +688,5 @@ export async function getUnifiedNearbyJobs(input: JobFilters & { lat:number; lng
   // New sources publish broad regions or facility addresses, not verified worksite coordinates.
   return { ...result, total:snapshot.total, failures:snapshot.failures,incomplete:snapshot.incomplete,
     enabled:process.env.PUBLIC_RECRUITMENT_ENABLED==="true", refreshing:snapshot.refreshing,
-    unlocatedJobs:snapshot.jobs.filter(j=>!j.mapEligible).slice(0,30) };
+        unlocatedJobs:[...snapshot.jobs.filter(j=>!j.mapEligible),...result.unlocatedJobs].slice(0,30) };
 }
