@@ -123,7 +123,23 @@ async function collectAll(previous:FreeEducationCourse[]) {
       if(!isRelevantFreeEducation(val(row.lctreNm),val(row.lctreCo),val(row.edcTrgetType)))continue;
       relatedCount++;
       const course=normalizeFreeEducation(row,now);
-      if(!course){dateOrMetadataRejected++;continue;}
+
+if(!course){
+  dateOrMetadataRejected++;
+
+  console.info("[free-education-rejected]", {
+    title: val(row.lctreNm),
+    provider: val(row.operInstitutionNm),
+    startsAt: val(row.edcStartDay),
+    endsAt: val(row.edcEndDay),
+    applyFrom: val(row.rceptStartDate),
+    applyUntil: val(row.rceptEndDate),
+    referenceDate: val(row.referenceDate),
+    today: now
+  });
+
+  continue;
+}
       if(map.has(course.id))duplicateCount++;
       map.set(course.id,course);
     }
