@@ -132,10 +132,15 @@ async function request(url: string, params: Record<string,string>, format: "json
   } finally { clearTimeout(timer); }
 }
 export function normalizeAlio(item: any): UnifiedJob | null {
-  const id = val(item.sn), company = val(item.instNm), title = val(item.recrutPbancTtl);
+  const id = val(item.recrutPblntSn ?? item.sn),
+  company = val(item.instNm),
+  title = val(item.recrutPbancTtl);
   const closesAt = dateKey(item.pbancEndYmd), registeredAt = dateKey(item.pbancBgngYmd);
   if (!/^\d{1,30}$/.test(id) || !company || !title || !closesAt || closesAt < today()) return null;
-  const qualificationText = val(item.aplyQlfc), preference = val(item.prefCn);
+  const qualificationText = val(item.aplyQlfcCn ?? item.aplyQlfc);
+const preference = [val(item.prefCn), val(item.prefCondCn)]
+  .filter(Boolean)
+  .join(" ");
   // The NCS category also includes religion, so require welfare relevance in actual text.
   if (!/사회복지|복지사|복지시설|복지사업|돌봄|사례관리|복지관|복지서비스|생활복지|복지재단/.test([title,company,qualificationText,preference].join(" "))) return null;
   const detailUrl = officialUrl(item.srcUrl, ["job.alio.go.kr","www.alio.go.kr","alio.go.kr"]) ;
@@ -375,7 +380,11 @@ async function collect(source: "alio" | "welfare"): Promise<Collection> {
         : await request("https://apis.data.go.kr/B554287/sclWlfrFcltInfoInqirService2/getFcltByJoInfo2",params,"xml");
       const raw=source==="alio"?data?.result:data?.items?.item ?? data?.items;
       expected=Number(data?.totalCount);
-      const items=expected===0?[]:arr(raw);
+      const items = expected === 0
+  ? []
+  : arr(raw).map(row =>
+      source === "alio" ? (row?.item ?? row) : row
+    );
       if (!Number.isFinite(expected)||expected<0||(expected>received&&!items.length)) {
         console.warn("[employment-page]",{source,page,kind:"INVALID_PAGE",total:Number.isFinite(expected)?expected:null});
         throw new Error("비정상 페이지 응답");
@@ -383,7 +392,7 @@ async function collect(source: "alio" | "welfare"): Promise<Collection> {
       successfulPages++;
       received+=items.length;
       for (const item of items) {
-        if (!item || (source==="alio" ? item.sn==null || item.recrutPbancTtl==null : item.seq==null || item.fcltNm==null)) {
+        if (!item || (source==="alio" ? (item.recrutPblntSn ?? item.sn)==null || item.recrutPbancTtl==null : item.seq==null || item.fcltNm==null)) {
           malformed++;
           continue;
         }

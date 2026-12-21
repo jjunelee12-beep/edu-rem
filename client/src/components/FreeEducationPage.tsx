@@ -11,7 +11,12 @@ export default function FreeEducationPage() {
   const [page,setPage] = useState(1);
   const query=trpc.employmentCenter.publicFreeEducation.useQuery(
     {region,mode,page,size:10},
-    {retry:false,refetchOnWindowFocus:false,staleTime:60_000}
+    {
+      retry:false,
+      refetchOnWindowFocus:false,
+      staleTime:60_000,
+      refetchInterval:(query)=>query.state.data?.refreshing?5000:60_000,
+    }
   );
   const now=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const total=query.data?.total ?? 0;
@@ -35,9 +40,21 @@ export default function FreeEducationPage() {
     {query.isError&&<div className="rounded-xl bg-white p-5 text-center"><p className="text-sm text-slate-600">교육정보를 불러오지 못했습니다.</p><button type="button" onClick={()=>query.refetch()} className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white">다시 시도</button></div>}
     {query.data&&!query.data.enabled&&<p className="rounded-xl bg-white p-6 text-sm text-slate-500">서비스 준비 중입니다.</p>}
     {query.data?.enabled&&<>
-      <p className="text-xs text-slate-600">조회된 강좌 {total.toLocaleString()}건</p>
-      {!query.data.complete&&<p className="text-xs text-amber-700">일부 수집 결과만 표시됩니다.</p>}
-      {total===0&&<p className="rounded-xl bg-white p-6 text-center text-sm text-slate-500">현재 검색 조건으로 확인된 모집 강좌가 없습니다. 다른 지역이나 교육 방법을 선택해 보세요.</p>}
+      {query.data.refreshing ? (
+        <div className="rounded-xl bg-blue-50 p-4 text-sm text-blue-700" role="status">
+          무료 직무교육을 수집하고 있습니다.
+          {query.data.sourceTotal>0&&<p className="mt-1 text-xs">{query.data.scanned.toLocaleString()} / {query.data.sourceTotal.toLocaleString()}건 확인 중</p>}
+          {total>0&&<p className="mt-1 text-xs">기존 수집 강좌 {total.toLocaleString()}건 표시 중</p>}
+        </div>
+      ) : (
+        <p className="text-xs text-slate-600">조회된 강좌 {total.toLocaleString()}건</p>
+      )}
+      {!query.data.refreshing&&!query.data.complete&&(
+        <div className="rounded-xl bg-amber-50 p-4 text-xs text-amber-800" role="status">
+          일부 교육정보 수집이 완료되지 않았습니다. 확인된 정보만 표시하며 잠시 후 자동으로 다시 확인합니다.
+        </div>
+      )}
+      {total===0&&!query.data.refreshing&&query.data.complete&&<p className="rounded-xl bg-white p-6 text-center text-sm text-slate-500">현재 검색 조건으로 확인된 모집 강좌가 없습니다. 다른 지역이나 교육 방법을 선택해 보세요.</p>}
       {query.data.courses.map(course=><article key={course.id} className="rounded-2xl border border-slate-100 bg-white p-4">
         <div className="flex items-center gap-2"><span className="rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700">수강료 무료</span><span className="text-xs text-slate-500">{course.applyFrom>now?"접수 예정":"접수기간 내"}</span></div>
         <h2 className="mt-2 text-sm font-black leading-6">{course.title}</h2>
