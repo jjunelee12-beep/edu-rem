@@ -58,8 +58,6 @@
 .cl-dialog-status,.cl-dialog-notice{margin:0;padding:14px 18px;font-size:14px;line-height:1.5;background:#edf5ff;color:#204a79}
 .cl-dialog-status small{display:block;margin-top:10px}
 .cl-dialog-close{flex:none;min-height:45px;width:100%;padding:12px 15px;background:#edf4fe;color:#075bd8;border-top:1px solid #dbe5f2;border-radius:0;font-size:15px;font-weight:800;cursor:pointer}
-.cl-institution-content{padding:20px;overflow-y:auto;line-height:1.6}
-.cl-institution-content input{display:block;width:100%;padding:12px;margin-top:8px;border:1px solid #bcd0e9;background:#f8fbff;border-radius:8px;font-size:17px;color:#12355e}
 .cl-support-dialog .cl-button{display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:12px;background:#075bd8;color:white;padding:14px;font-weight:800;min-height:48px;text-align:center}
 .cl-support-dialog :focus-visible,.cl-support-section :focus-visible{outline:3px solid #2979de;outline-offset:3px}
 @media(max-width:380px){.cl-page .cl-support-section{padding-inline:15px}.cl-comparison{padding:13px}}
@@ -99,11 +97,6 @@
 .cl-cta-capacity span{display:block;color:#dceaff;font-size:14px;margin-top:5px}
 .cl-registration-cta .cl-button{background:#fff;color:#123d7d!important;box-shadow:none}
 .cl-registration-cta>small{display:block;color:#dceaff;margin-top:12px;font-size:12px}
-.cl-institution-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.cl-institution-actions button{flex:1;padding:10px;border:1px solid #d1e0f1;border-radius:9px;font-size:14px;color:#175cba;font-weight:750;background:#f1f7ff;cursor:pointer}
-.cl-institution-actions button:disabled{opacity:.5;cursor:not-allowed}
-.cl-institution-feedback{font-size:13px;color:#175cba;font-weight:650}
-.cl-institution-content>small{display:block;margin-top:12px;font-size:12px;color:#52647d}
 .cl-form{scroll-margin-top:12px}
 .cl-motion [data-reveal]:focus-within{opacity:1;transform:none}
 
@@ -434,4 +427,210 @@
 }
 @media(prefers-reduced-motion:reduce) {
   .cl-brand-page .cl-brand-hero *, .cl-brand-page .cl-brand-story * {animation:none!important;transition:none!important}
+}
+
+/* Visible photo illustrations, using the included public image files. */
+.cl-brand-page .cl-brand-concern-photo,
+.cl-brand-page .cl-brand-cohort-photo {
+  aspect-ratio:1;
+  background-image:url("/images/employment-center/consultation/brand/people.png");
+  background-size:300% 200%;
+  background-repeat:no-repeat;
+  border-radius:8px;
+}
+.cl-brand-page .cl-brand-concern-photo {width:min(100%,220px);margin:20px auto 0}
+.cl-brand-page .cl-brand-standard-photo {
+  display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;
+}
+.cl-brand-page .cl-brand-seat-visual {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:0;border-radius:14px;overflow:hidden;align-items:stretch;min-width:0;
+}
+.cl-brand-page .cl-brand-cohort-photo {background-position:100% 0%;border-radius:0;align-self:center}
+.cl-brand-page .cl-brand-seat-visual .cl-brand-seat {min-height:0;border-radius:0;padding:18px 6px}
+.cl-brand-page .cl-brand-seat-visual .cl-brand-seat>div {font-size:clamp(14px,1.5vw,20px)}
+.cl-brand-page .cl-brand-seat-visual .cl-brand-seat b {font-size:clamp(60px,7vw,105px)}
+.cl-brand-page .cl-brand-seat-visual .cl-brand-seat b span {font-size:clamp(20px,2vw,29px)}
+@media(max-width:800px){
+  .cl-brand-page .cl-brand-question {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(92px,35%);
+    grid-template-rows:auto 1fr;column-gap:14px;align-items:center;
+  }
+  .cl-brand-page .cl-brand-question .cl-brand-slide-label {grid-column:1;grid-row:1}
+  .cl-brand-page .cl-brand-question h3 {grid-column:1;grid-row:2;font-size:clamp(19px,5.7vw,25px)}
+  .cl-brand-page .cl-brand-concern-photo {grid-column:2;grid-row:1/3;width:100%;margin:0}
+  .cl-brand-page .cl-brand-seat-visual .cl-brand-seat b {font-size:clamp(67px,18vw,105px)}
+}
+
+/* Consultation campaign — editorial-style layout, original service UI kept intact. */
+.cl-page.cl-brand-page,.welfare-acquisition-guide.cl-guide-support.cl-brand-page {
+  --brand-blue:#124fa4;
+  --brand-ink:#172c45;
+  --brand-navy:#142e50;
+  --brand-border:#d5e0eb;
+  --brand-gutter:clamp(24px,5vw,72px);
+}
+.cl-brand-page .cl-premium-hero {background:#f4f7fa;color:var(--brand-ink)}
+.cl-brand-page .cl-premium-hero::before {display:none}
+.cl-brand-page .cl-premium-hero .cl-brand-masthead {
+  background:#fff;color:var(--brand-ink);border-bottom:1px solid #dce3eb;
+  max-width:none;padding:20px var(--brand-gutter);
+}
+.cl-brand-page .cl-premium-hero .cl-brand-masthead strong {color:var(--brand-ink)}
+.cl-brand-page .cl-premium-hero .cl-brand-masthead span {color:#4b6076}
+.cl-brand-page .cl-premium-hero .cl-brand-hero-grid {
+  max-width:1180px;gap:clamp(26px,4vw,62px);padding:70px 0 76px;
+  grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+}
+.cl-brand-page .cl-premium-eyebrow {font-size:15px;line-height:1.5;color:#124fa4;font-weight:750;margin:0 0 15px}
+.cl-brand-page .cl-premium-hero h1 {color:#172c45;font-size:clamp(37px,4.15vw,59px);letter-spacing:-.055em;margin:0 0 22px}
+.cl-brand-page .cl-premium-hero h1 em {color:#124fa4}
+.cl-brand-page .cl-premium-hero .cl-brand-lead {color:#364b61;font-size:18px;line-height:1.75}
+.cl-brand-page .cl-premium-hero .cl-brand-hero-photo {aspect-ratio:1.16;border-radius:4px;box-shadow:none;background:#dbe6eb}
+.cl-brand-page .cl-premium-hero .cl-brand-hero-photo img {object-position:56% center}
+.cl-brand-page .cl-premium-promise {display:flex;flex-wrap:wrap;gap:6px 13px;margin:20px 0;color:#294c72;font-size:15px;font-weight:700}
+.cl-brand-page .cl-premium-promise span {border-bottom:1px solid #9eb5cd;padding-bottom:3px}
+.cl-brand-page .cl-premium-hero .cl-brand-cap-line {border-left-color:#124fa4;margin:22px 0 20px}
+.cl-brand-page .cl-premium-hero .cl-brand-cap-line b {color:#124fa4}
+.cl-brand-page .cl-premium-hero .cl-brand-cap-line span,.cl-brand-page .cl-premium-hero small {color:#526273}
+.cl-brand-page .cl-premium-hero .cl-brand-primary {background:#124fa4;color:#fff!important;border-radius:4px}
+.cl-brand-page .cl-premium-hero .cl-brand-primary:hover {background:#0d3c7d}
+.cl-brand-page .cl-premium-hero-strip {
+  display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:clamp(7px,2vw,32px);
+  background:#142e50;color:#fff;padding:22px var(--brand-gutter);font-size:16px;font-weight:650
+}
+.cl-brand-page .cl-premium-hero-strip i {display:block;width:16px;height:1px;background:#91a7c3}
+.cl-brand-page .cl-premium-story .cl-brand-section {padding-block:clamp(65px,7vw,105px)}
+.cl-brand-page .cl-premium-story .cl-brand-heading h2 {font-size:clamp(34px,4vw,49px);line-height:1.28}
+.cl-brand-page .cl-premium-story .cl-brand-section h2 {letter-spacing:-.045em}
+.cl-brand-page .cl-premium-story .cl-brand-heading p {max-width:720px}
+.cl-brand-page .cl-premium-story .cl-brand-primary,.cl-brand-page .cl-premium-story .cl-brand-secondary {border-radius:4px}
+.cl-brand-page .cl-premium-story .cl-brand-journey,
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page .cl-premium-story .cl-brand-journey {background:#142e50}
+.cl-brand-page .cl-premium-story .cl-brand-demo,
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page .cl-premium-story .cl-brand-demo {background:#f1f5f9}
+.cl-brand-page .cl-premium-story .cl-brand-safe,
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page .cl-premium-story .cl-brand-safe {background:#f4f6f8}
+.cl-brand-page .cl-premium-deck {max-width:1120px}
+.cl-brand-page .cl-premium-deck .cl-brand-tabbar {
+  grid-template-columns:repeat(6,minmax(0,1fr));gap:0;border-bottom:1px solid #c9d7e5;margin:0 0 22px
+}
+.cl-brand-page .cl-premium-deck .cl-brand-tabbar button {
+  border:0;border-bottom:3px solid transparent;border-radius:0;
+  background:transparent;font-size:16px;min-height:54px;padding:12px 8px;white-space:normal
+}
+.cl-brand-page .cl-premium-deck .cl-brand-tabbar button[aria-current="true"] {
+  background:transparent;color:#124fa4;border-bottom-color:#124fa4;font-weight:800
+}
+.cl-brand-page .cl-premium-deck .cl-brand-slide {border-radius:4px;border:1px solid #d5e0eb}
+.cl-brand-page .cl-premium-concern {
+  grid-template-columns:minmax(0,.91fr) minmax(0,1.09fr);min-height:0
+}
+.cl-brand-page .cl-premium-concern-visual {
+  width:100%;aspect-ratio:1;align-self:center;
+  background-image:url("/images/employment-center/consultation/brand/people.png");
+  background-size:300% 200%;background-repeat:no-repeat;background-color:#e2e8ef
+}
+.cl-brand-page .cl-premium-concern-visual.cl-premium-future {
+  background-image:url("/images/employment-center/consultation/brand/future.png");
+  background-size:cover;background-position:center
+}
+.cl-brand-page .cl-premium-deck .cl-brand-slide-content {padding:clamp(27px,4vw,53px)}
+.cl-brand-page .cl-premium-deck .cl-premium-question {
+  color:#172c45;font-size:clamp(27px,2.8vw,37px);
+  line-height:1.36;letter-spacing:-.047em;margin-bottom:22px
+}
+.cl-brand-page .cl-premium-deck .cl-brand-answer {font-size:clamp(20px,2vw,27px);line-height:1.42;margin:0 0 10px}
+.cl-brand-page .cl-premium-checks {padding:0;margin:20px 0 8px;list-style:none}
+.cl-brand-page .cl-premium-checks li {position:relative;padding:7px 0 7px 24px;color:#243e59;font-size:16px;font-weight:650;line-height:1.5}
+.cl-brand-page .cl-premium-checks li::before {content:"✓";position:absolute;left:0;color:#124fa4;font-weight:800}
+.cl-brand-page .cl-premium-deck .cl-brand-slide-controls {border-radius:0;border:0;padding:15px 0 0;background:transparent}
+.cl-brand-page .cl-premium-deck .cl-brand-index {font-size:16px;color:#263d59}
+.cl-brand-page .cl-premium-deck .cl-brand-slide-track {max-width:none;margin-right:10px}
+.cl-brand-page .cl-premium-deck .cl-brand-arrows button {
+  border:1px solid #b8cce1;background:#fff;min-height:46px;min-width:46px;border-radius:3px
+}
+.cl-brand-page .cl-premium-invert-link {
+  display:flex;align-items:center;justify-content:center;gap:14px;max-width:100%;margin:27px auto 0;
+  padding:13px 22px;border:1px solid #8ba8ca;border-radius:4px;color:#fff;background:transparent;
+  cursor:pointer;font-size:16px;font-weight:700
+}
+.cl-brand-page .cl-premium-invert-link:hover {background:#24466c}
+.cl-brand-page .cl-premium-standard .cl-brand-standard-summary {
+  border-radius:4px;border:1px solid #d5e0eb;background:#f4f7fa
+}
+.cl-brand-page .cl-premium-standard .cl-brand-standard-summary>div {padding:20px 24px}
+.cl-brand-page .cl-premium-system {grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);min-height:0}
+.cl-brand-page .cl-premium-system .cl-brand-device {
+  min-height:465px;background:#e6edf4;padding:24px 18px 16px;align-items:center
+}
+.cl-brand-page .cl-premium-system .cl-real-screen {
+  display:block;width:auto;max-width:100%;height:auto;max-height:570px;object-fit:contain;
+  background:#fff;border:1px solid #c5d2df;border-radius:4px;box-shadow:0 8px 20px #183c5920
+}
+.cl-brand-page .cl-premium-system .cl-brand-device .cl-support-poster {max-width:400px;max-height:500px;border-radius:4px}
+.cl-preview-scroll .cl-real-screen {display:block;width:auto;max-width:100%;height:auto;margin:auto;background:#fff}
+.cl-premium-gallery-controls {
+  display:flex;flex:none;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 15px;background:white;border-top:1px solid #dce5ef;color:#243e59;font-weight:700
+}
+.cl-premium-gallery-controls button {min-height:42px;padding:8px 16px;border:1px solid #c4d4e7;border-radius:4px;background:#fff;color:#124fa4;font-weight:750;cursor:pointer}
+.cl-brand-page .cl-premium-story .cl-brand-trial {border-radius:4px;margin-top:26px}
+.cl-brand-page .cl-premium-cohort .cl-brand-seat-visual {border-radius:4px;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}
+.cl-brand-page .cl-premium-cohort .cl-brand-seat {background:#142e50}
+.cl-brand-page .cl-premium-safe-layout {display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:clamp(28px,5vw,68px);align-items:center;max-width:1120px;margin:auto}
+.cl-brand-page .cl-premium-safe-photo {aspect-ratio:1;background:url("/images/employment-center/consultation/brand/people.png") 100% 100%/300% 200% no-repeat;border-radius:4px}
+.cl-brand-page .cl-premium-safe-steps article {display:grid;grid-template-columns:42px minmax(0,1fr);gap:13px;padding:19px 0;border-top:1px solid #cad7e4}
+.cl-brand-page .cl-premium-safe-steps article:last-child {border-bottom:1px solid #cad7e4}
+.cl-brand-page .cl-premium-safe-steps article>span {font-size:20px;font-weight:800;color:#124fa4}
+.cl-brand-page .cl-premium-safe-steps h3 {font-size:21px;line-height:1.5;color:#172c45;margin:0 0 6px;font-weight:750}
+.cl-brand-page .cl-premium-safe-steps p {font-size:16px;margin:0 0 10px}
+.cl-brand-page .cl-premium-story .cl-brand-compare .cl-comparison {border-radius:4px}
+.cl-brand-page .cl-premium-story .cl-brand-final,
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page .cl-premium-story .cl-brand-final {background:#142e50}
+@media (min-width:801px) and (max-width:1300px) {
+  .cl-brand-page .cl-premium-hero .cl-brand-hero-grid {margin-inline:var(--brand-gutter)}
+}
+@media (max-width:800px) {
+  .cl-brand-page .cl-premium-hero .cl-brand-masthead {padding:16px 20px;gap:8px}
+  .cl-brand-page .cl-premium-hero .cl-brand-masthead strong {font-size:16px}
+  .cl-brand-page .cl-premium-hero .cl-brand-masthead span {font-size:11px}
+  .cl-brand-page .cl-premium-hero .cl-brand-hero-grid {margin:0 22px;padding:28px 0 25px;gap:13px;grid-template-columns:minmax(0,1fr)}
+  .cl-brand-page .cl-premium-hero .cl-brand-hero-content {display:contents}
+  .cl-brand-page .cl-premium-hero .cl-premium-eyebrow {order:1;font-size:13px;margin:0}
+  .cl-brand-page .cl-premium-hero h1 {order:2;margin:0;font-size:clamp(34px,9vw,47px)}
+  .cl-brand-page .cl-premium-hero .cl-brand-hero-photo {order:3;aspect-ratio:1.78;margin:4px 0}
+  .cl-brand-page .cl-premium-hero .cl-brand-lead {order:4;font-size:16px;margin:0;line-height:1.65}
+  .cl-brand-page .cl-premium-hero .cl-premium-promise {order:5;margin:0;font-size:13px}
+  .cl-brand-page .cl-premium-hero .cl-brand-cap-line {order:6;margin:4px 0}
+  .cl-brand-page .cl-premium-hero .cl-brand-primary {order:7;width:100%}
+  .cl-brand-page .cl-premium-hero small {order:8;margin:0;text-align:center}
+  .cl-brand-page .cl-premium-hero-strip {font-size:13px;gap:6px 9px;padding:13px 15px}
+  .cl-brand-page .cl-premium-hero-strip i {width:5px}
+  .cl-brand-page .cl-premium-story .cl-brand-section {padding:47px 20px}
+  .cl-brand-page .cl-premium-story .cl-brand-heading h2 {font-size:clamp(28px,7.6vw,39px)}
+  .cl-brand-page .cl-premium-story .cl-brand-heading p {font-size:16px}
+  .cl-brand-page .cl-premium-deck .cl-brand-tabbar {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-bottom:14px}
+  .cl-brand-page .cl-premium-deck .cl-brand-tabbar button {max-width:none;font-size:13px;padding:9px 4px;min-height:45px}
+  .cl-brand-page .cl-premium-deck .cl-brand-slide {grid-template-columns:minmax(0,1fr)}
+  .cl-brand-page .cl-premium-concern-visual {max-width:100%;aspect-ratio:1;width:min(100%,330px);margin:0 auto}
+  .cl-brand-page .cl-premium-concern-visual.cl-premium-future {width:100%;aspect-ratio:16/10}
+  .cl-brand-page .cl-premium-deck .cl-brand-slide-content {padding:22px 19px}
+  .cl-brand-page .cl-premium-deck .cl-premium-question {font-size:clamp(25px,6.6vw,32px);margin-bottom:15px}
+  .cl-brand-page .cl-premium-deck .cl-brand-answer {font-size:20px}
+  .cl-brand-page .cl-premium-checks li {font-size:14px}
+  .cl-brand-page .cl-premium-system .cl-brand-device {padding:15px 10px 10px;min-height:0}
+  .cl-brand-page .cl-premium-system .cl-real-screen {max-height:none;width:auto;max-width:100%}
+  .cl-brand-page .cl-premium-system .cl-brand-device .cl-support-poster {max-height:none}
+  .cl-brand-page .cl-premium-safe-layout {grid-template-columns:minmax(0,1fr);gap:22px}
+  .cl-brand-page .cl-premium-safe-photo {width:min(100%,330px);margin:auto}
+  .cl-brand-page .cl-premium-safe-steps article {grid-template-columns:32px minmax(0,1fr);gap:10px}
+  .cl-brand-page .cl-premium-cohort .cl-brand-seat-visual {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .cl-brand-page .cl-premium-cohort .cl-brand-seat b {font-size:clamp(62px,17vw,105px)}
+}
+@media(max-width:360px) {
+  .cl-brand-page .cl-premium-hero .cl-brand-hero-grid {margin-inline:16px}
+  .cl-brand-page .cl-premium-story .cl-brand-section {padding-inline:15px}
+  .cl-brand-page .cl-premium-hero .cl-brand-masthead {padding-inline:15px}
+  .cl-brand-page .cl-premium-hero .cl-brand-masthead strong {font-size:15px}
 }
