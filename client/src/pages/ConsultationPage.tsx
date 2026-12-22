@@ -114,6 +114,13 @@ function BrandSlides({ kind, onPreview, onOpen }: { kind: "concerns" | "systems"
     tabIndex={0}
     onTouchStart={e => { startX.current = e.touches[0].clientX; startY.current = e.touches[0].clientY; }}
     onTouchEnd={e => { if (startX.current === null || startY.current === null) return; const x = e.changedTouches[0].clientX - startX.current; const y = e.changedTouches[0].clientY - startY.current; if (Math.abs(x)>55 && Math.abs(x)>Math.abs(y)*1.5) change(x<0?1:-1); startX.current=null;startY.current=null; }}>
+    <div className="cl-brand-tabbar" role="group" aria-label={isConcern ? "고민 선택" : "관리 서비스 선택"}>
+      {Array.from({length:count},(_,i)=> {
+        const label = isConcern ? ["수업 방법", "일·육아 병행", "현장실습", "과목·행정", "일자리 정보"][i] : brandSystems[i].label;
+        return <button key={i} type="button" aria-label={isConcern ? label + ": " + brandConcerns[i].question : label}
+          aria-current={index===i?"true":undefined} onClick={()=>setIndex(i)}>{label}</button>;
+      })}
+    </div>
     {isConcern ? <div className="cl-brand-slide cl-brand-concern-slide" key={"c"+index}>
       <div className="cl-brand-question">
         <span className="cl-brand-slide-label">회원님의 고민</span>
@@ -133,7 +140,7 @@ function BrandSlides({ kind, onPreview, onOpen }: { kind: "concerns" | "systems"
       </button>
     </div>}
     <div className="cl-brand-slide-controls">
-      <div className="cl-brand-dots">{Array.from({length:count},(_,i)=><button key={i} type="button" aria-label={isConcern?brandConcerns[i].question:brandSystems[i].label} aria-current={index===i?"true":undefined} onClick={()=>setIndex(i)} />)}</div>
+      <div className="cl-brand-slide-track" aria-hidden="true"><span style={{width:((index+1)/count*100)+"%"}}/></div>
       <span aria-live="polite" className="cl-brand-index">{String(index+1).padStart(2,"0")} / {String(count).padStart(2,"0")}</span>
       <div className="cl-brand-arrows"><button type="button" onClick={()=>change(-1)} aria-label="이전 슬라이드">←</button><button type="button" onClick={()=>change(1)} aria-label="다음 슬라이드">→</button></div>
     </div>
