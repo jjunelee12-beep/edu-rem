@@ -392,3 +392,16 @@
 .welfare-acquisition-guide.cl-guide-support .cl-support-section{margin:0;border-radius:0;box-shadow:none;border-left:0;border-right:0;border-bottom:0}
 .welfare-acquisition-guide.cl-guide-support .cl-guide-intro .cl-support-poster{width:100%;max-width:600px;height:auto;margin:auto;aspect-ratio:auto}
 .welfare-acquisition-guide.cl-guide-support .cl-registration-cta{background:#123d7d!important}
+
+/* Public brand deck: scope override only; do not change other guide styles. */
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page{width:100%;max-width:1180px;padding:0;margin:auto;background:#fff}
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page .cl-guide-intro{padding:0;margin:0;border:0;min-height:0}
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page .cl-brand-story .slide{margin:0;border:0;min-height:0;box-shadow:none;border-radius:0}
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page.guide-motion .slide:not(.guide-visible):not(:focus-within){opacity:.85;transform:translateY(14px)}
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page.guide-motion .slide.guide-visible{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.welfare-acquisition-guide.cl-guide-support.cl-brand-page .slide{opacity:1!important;transform:none!important}}
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page .cl-brand-journey,
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page .cl-brand-final{background:#122c46;color:#fff}
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page .cl-brand-standard,
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page .cl-brand-cohort,
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page .cl-brand-compare{background:#f1f5f9}
