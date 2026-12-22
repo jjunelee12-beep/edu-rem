@@ -1,3 +1,4 @@
+import { ListPagination, useListPagination, useDebouncedListValue } from "@/components/ListPagination";
 import React, { useEffect, useMemo, useState } from "react";
 import Papa from "papaparse";
 import { trpc } from "@/lib/trpc";
@@ -665,40 +666,27 @@ const {
 
     refetchOnWindowFocus:
       false,
-  }
+    }
 );
 
-  const { data: practiceSupportMonthSource = [] } =
-  trpc.practiceSupport.list.useQuery(
-    {
-      month: undefined,
-      status: undefined,
-      search: undefined,
-    },
-    {
-      staleTime: 1000 * 60 * 5,
-      refetchOnWindowFocus: false,
-    }
-  );
 
-const { data: practiceSupportList = [], isLoading } =
-  trpc.practiceSupport.list.useQuery(
-    {
-      month: selectedPracticeMonth === "전체" ? undefined : selectedPracticeMonth,
-      status: undefined,
-      search: search.trim() || undefined,
-    },
-    {
-      keepPreviousData: true,
-      staleTime: 1000 * 60 * 3,
-      refetchOnWindowFocus: false,
-    }
-  );
+const term = useDebouncedListValue(search).trim();
+const pageFilters = {
+  month: selectedPracticeMonth === "전체" ? undefined : selectedPracticeMonth,
+  search: term || undefined,
+  status: statusFilter as "전체" | "미섭외" | "섭외중" | "보류" | "섭외완료",
+  showCompleted: showCompletedPractice,
+};
+const pager = useListPagination(JSON.stringify([user?.id, pageFilters]));
+const pageQuery = trpc.practiceSupport.listPage.useQuery({...pageFilters,page:pager.page,pageSize:pager.pageSize}, {refetchOnWindowFocus:false});
+const {isLoading} = pageQuery;
+const {data: practiceMonths = []} = trpc.practiceSupport.monthOptions.useQuery(undefined, {staleTime: 1000*60*5, refetchOnWindowFocus:false});
 
   const {
   data: educationCenterDb = [],
   refetch: refetchEducationCenters,
 } = trpc.practiceEducationCenter.list.useQuery(undefined, {
+  enabled: masterOpen || finderOpen || deactivateOpen || partnerPriceOpen,
   staleTime: 1000 * 60 * 5,
 refetchOnMount: false,
 refetchOnWindowFocus: false,
@@ -708,6 +696,7 @@ const {
   data: practiceInstitutionDbRaw = [],
   refetch: refetchPracticeInstitutions,
 } = trpc.practiceInstitution.list.useQuery(undefined, {
+  enabled: masterOpen || finderOpen || deactivateOpen,
   staleTime: 1000 * 60 * 5,
 refetchOnMount: false,
 refetchOnWindowFocus: false,
@@ -748,7 +737,7 @@ refetchOnWindowFocus: false,
 const createExternalPracticeSupportMut =
   trpc.practiceSupport.createExternal.useMutation({
     onSuccess: async () => {
-      await utils.practiceSupport.list.invalidate();
+      await Promise.all([utils.practiceSupport.list.invalidate(), utils.practiceSupport.listPage.invalidate(), utils.practiceSupport.monthOptions.invalidate()]);
 
       toast.success(
         "실습배정지원 요청이 신규 등록되었습니다."
@@ -772,7 +761,7 @@ const createExternalPracticeSupportMut =
 const deletePracticeSupportMut =
   trpc.practiceSupport.delete.useMutation({
     onSuccess: async () => {
-      await utils.practiceSupport.list.invalidate();
+      await Promise.all([utils.practiceSupport.list.invalidate(), utils.practiceSupport.listPage.invalidate(), utils.practiceSupport.monthOptions.invalidate()]);
 
       toast.success(
         "실습배정지원 요청이 삭제되었습니다."
@@ -793,7 +782,7 @@ const deletePracticeSupportMut =
 
   const updatePracticeSupportMut = trpc.practiceSupport.update.useMutation({
   onSuccess: async () => {
-    await utils.practiceSupport.list.invalidate();
+    await Promise.all([utils.practiceSupport.list.invalidate(), utils.practiceSupport.listPage.invalidate(), utils.practiceSupport.monthOptions.invalidate()]);
     toast.success("실습배정지원센터 정보가 수정되었습니다.");
     setDetailOpen(false);
     setSelectedRow(null);
@@ -804,7 +793,7 @@ const deletePracticeSupportMut =
 const upsertPracticeSupportByStudentMut =
   trpc.practiceSupport.upsertByStudent.useMutation({
     onSuccess: async () => {
-      await utils.practiceSupport.list.invalidate();
+      await Promise.all([utils.practiceSupport.list.invalidate(), utils.practiceSupport.listPage.invalidate(), utils.practiceSupport.monthOptions.invalidate()]);
       toast.success("실습배정지원센터 요청이 생성/저장되었습니다.");
     },
     onError: (e) => toast.error(e.message),
@@ -1072,37 +1061,8 @@ const formatPracticeMonthLabel = (value: string) => {
   return `${match[1]}년 ${Number(match[2])}월`;
 };
 
-const practiceMonthOptions = useMemo(() => {
-  const values = Array.from(
-    new Set(
-      (practiceSupportMonthSource || [])
-        .map((row: any) => String(row.practiceDate || "").trim().slice(0, 7))
-        .filter(Boolean)
-    )
-  ).sort();
-
-  return ["전체", ...values];
-}, [practiceSupportMonthSource]);
-
-const filteredList = useMemo(() => {
-  const rows = practiceSupportList || [];
-
-  const statusFiltered =
-    statusFilter === "전체"
-      ? rows
-      : rows.filter(
-          (row: any) =>
-            String(row.coordinationStatus || "미섭외") === statusFilter
-        );
-
-  if (showCompletedPractice || statusFilter === "섭외완료") {
-    return statusFiltered;
-  }
-
-  return statusFiltered.filter(
-    (row: any) => String(row.coordinationStatus || "미섭외") !== "섭외완료"
-  );
-}, [practiceSupportList, statusFilter, showCompletedPractice]);
+const practiceMonthOptions = ["전체", ...practiceMonths];
+const filteredList = pageQuery.data?.rows ?? [];
 
 const handleStatCardClick = (
   nextStatus:
@@ -1115,33 +1075,7 @@ const handleStatCardClick = (
   setStatusFilter(nextStatus);
 };
 
-const stats = useMemo(() => {
-  const total = filteredList.length;
-  const pending = filteredList.filter(
-    (row: any) => String(row.coordinationStatus || "미섭외") === "미섭외"
-  ).length;
-  const progressing = filteredList.filter(
-    (row: any) => String(row.coordinationStatus || "") === "섭외중"
-  ).length;
-
-const onHold = filteredList.filter(
-  (row: any) =>
-    String(row.coordinationStatus || "") ===
-    "보류"
-).length;
-
-  const completed = filteredList.filter(
-    (row: any) => String(row.coordinationStatus || "") === "섭외완료"
-  ).length;
-
-  return {
-  total,
-  pending,
-  progressing,
-  onHold,
-  completed,
-};
-}, [filteredList]);
+const stats = pageQuery.data?.stats ?? {total:0,pending:0,progressing:0,onHold:0,completed:0};
 
   const openDetail = (row: any) => {
     setSelectedRow({
@@ -1720,7 +1654,7 @@ if (educationCategoryId) {
 
       if (!hasRequest) {
         await patchPracticeRow(targetRow, {});
-        await utils.practiceSupport.list.invalidate();
+        await Promise.all([utils.practiceSupport.list.invalidate(), utils.practiceSupport.listPage.invalidate(), utils.practiceSupport.monthOptions.invalidate()]);
 
         const latestList = await utils.practiceSupport.list.fetch();
         const matched = (latestList || []).find(
@@ -2562,6 +2496,9 @@ const masterItems = useMemo(() => {
   selectedCategoryId,
 ]);
 
+const masterPager = useListPagination(JSON.stringify([user?.id, masterListType, selectedCategoryId]));
+const visibleMasterItems = masterItems.slice((masterPager.page - 1) * masterPager.pageSize, masterPager.page * masterPager.pageSize);
+
 const failedRowsText = useMemo(() => {
   if (!csvUploadSummary?.failedRows?.length) return "";
 
@@ -2730,10 +2667,12 @@ useEffect(() => {
       <Button
         type="button"
         variant="outline"
-        onClick={() => {
+        onClick={async () => {
+          const result = await refetchEducationCenters();
+          if (result.isError) { toast.error("교육원 목록 조회에 실패했습니다."); return; }
           const next: Record<string, string> = {};
 
-          (educationCenterDb as any[]).forEach((item: any) => {
+          (result.data ?? []).forEach((item: any) => {
             next[String(item.id)] = String(item.partnerPrice ?? "0");
           });
 
@@ -2892,7 +2831,7 @@ useEffect(() => {
       <Card className="border-0 shadow-sm">
         <CardHeader className="pb-3">
           <CardTitle className="text-base">
-            요청 리스트 ({filteredList.length}건)
+            요청 리스트 ({pageQuery.data?.total ?? 0}건)
           </CardTitle>
         </CardHeader>
 
@@ -2991,10 +2930,10 @@ useEffect(() => {
     row.coordinationStatus === "미섭외"
       ? "bg-amber-50/40"
       : ""
-  }`}
+   }`}
 >
                       <td className="px-3 py-3 text-sm text-muted-foreground">
-                        {idx + 1}
+                        {(pager.page - 1) * pager.pageSize + idx + 1}
                       </td>
 
                       <td className="px-3 py-3">
@@ -3298,6 +3237,7 @@ useEffect(() => {
               </table>
             </div>
           )}
+          <ListPagination {...pager} total={pageQuery.data?.total ?? 0} loading={pageQuery.isFetching} error={pageQuery.isError} />
         </CardContent>
       </Card>
 
@@ -4754,10 +4694,10 @@ useEffect(() => {
 <th className="px-4 py-3 text-left font-medium">상태</th>
 <th className="px-4 py-3 text-right font-medium">관리</th>
                   </tr>
-                </thead>
+                 </thead>
 
                 <tbody>
-                  {masterItems.map((item: any) => (
+                  {visibleMasterItems.map((item: any) => (
 
                     <tr
   key={`${item.type}-${item.id}`}
@@ -4879,6 +4819,7 @@ useEffect(() => {
                 </tbody>
               </table>
             </div>
+            <ListPagination {...masterPager} total={masterItems.length} />
           </div>
         </div>
       </div>

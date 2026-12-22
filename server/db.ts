@@ -27117,6 +27117,56 @@ return rows.map((row) =>
 
 
 
+// List-screen pagination. Existing list APIs remain unchanged.
+export type CrmPageOptions = { page: number; pageSize: number };
+type CrmSliceOptions = { limit: number; offset: number };
+
+export function crmPageSlice<T>(rows: T[], options: CrmPageOptions) {
+  const offset = (options.page - 1) * options.pageSize;
+  return { rows: rows.slice(offset, offset + options.pageSize), total: rows.length };
+}
+
+export async function listConsultationsPage(params: CrmPageOptions & {
+  organizationId: number;
+  scopeIds?: number[];
+  assigneeFilterIds?: number[];
+  showRegistered: boolean;
+  search: string;
+}) {
+  const database = await getDb();
+  if (!database) return { rows: [], total: 0 };
+  const organizationId = requireOrganizationId(params.organizationId);
+  let scope = params.scopeIds;
+  if (params.assigneeFilterIds !== undefined) {
+    scope = scope === undefined ? params.assigneeFilterIds :
+      scope.filter(id => params.assigneeFilterIds!.includes(id));
+  }
+  if (scope !== undefined && !scope.length) return { rows: [], total: 0 };
+  const conditions = [
+    eq(consultations.organizationId, organizationId),
+    sql`${consultations.deletedAt} IS NULL`,
+  ];
+  if (scope !== undefined) conditions.push(inArray(consultations.assigneeId, scope));
+  if (!params.showRegistered) conditions.push(sql`COALESCE(TRIM(${consultations.status}), '') <> '등록'`);
+  const where = and(...conditions);
+  if (params.search) {
+    // Personal fields are encrypted; substring matching must use decrypted values.
+    const rows = await database.select().from(consultations).where(where)
+      .orderBy(desc(consultations.createdAt), desc(consultations.id));
+    const search = params.search.toLowerCase();
+    const filtered = rows.map(row => decryptConsultationPersonalData(row)!).filter(row =>
+      [row.clientName, row.finalEducation, row.desiredCourse, row.channel, row.notes, row.status]
+        .some(value => String(value ?? "").toLowerCase().includes(search)) ||
+      String(row.phone ?? "").includes(params.search));
+    return crmPageSlice(filtered, params);
+  }
+  const [count] = await database.select({ total: sql<number>`COUNT(*)` }).from(consultations).where(where);
+  const rows = await database.select().from(consultations).where(where)
+    .orderBy(desc(consultations.createdAt), desc(consultations.id))
+    .limit(params.pageSize).offset((params.page - 1) * params.pageSize);
+  return { rows: rows.map(row => decryptConsultationPersonalData(row)!), total: Number(count?.total ?? 0) };
+}
+
 export async function getConsultationDuplicateOwners(
   visibleRows: Array<{
     id: number;
@@ -28460,9 +28510,11 @@ export async function listActiveExpoPushTokensByUserId(
 
 // ─── Students ────────────────────────────────────────────────────────
 export async function listStudents(
-  assigneeId?: number | number[],
+   assigneeId?: number | number[],
   params?: {
     organizationId?: number | null;
+    pageSlice?: CrmSliceOptions;
+    pageFilters?: StudentPageFilters;
   }
 ) {
   const db = await getDb();
@@ -28495,9 +28547,10 @@ if (normalizedAssigneeIds.length > 0) {
   assigneeFilter = sql`
     WHERE s.organizationId = ${organizationId}
       AND s.deletedAt IS NULL
-  `;
+   `;
 }
 
+  const pageWhere = studentPageConditions(params?.pageFilters, organizationId);
   const [rows] = await db.execute(sql`
     SELECT s.*,
     (
@@ -28649,7 +28702,9 @@ COALESCE(
 ) as completedSemesterCount
   FROM students s
   ${assigneeFilter}
-  ORDER BY s.createdAt DESC
+  ${pageWhere}
+  ORDER BY s.createdAt DESC, s.id DESC
+  ${params?.pageSlice ? sql`LIMIT ${params.pageSlice.limit} OFFSET ${params.pageSlice.offset}` : sql``}
 `);
 
 return (rows as any[]).map((row: any) => {
@@ -28680,6 +28735,51 @@ return (rows as any[]).map((row: any) => {
       null,
   };
 });
+}
+
+
+type StudentPageFilters = { showCompleted: boolean; filterApproval: string; filterPractice: boolean };
+function studentPageConditions(filters: StudentPageFilters | undefined, organizationId: number) {
+  if (!filters) return sql``;
+  const conditions = [];
+  if (!filters.showCompleted) conditions.push(sql`COALESCE(s.status, '') NOT IN ('종료', '등록 종료')`);
+  if (filters.filterApproval !== "all") conditions.push(sql`s.approvalStatus = ${filters.filterApproval}`);
+  if (filters.filterPractice) {
+    conditions.push(sql`COALESCE((SELECT p.hasPractice FROM plans p WHERE p.studentId = s.id AND p.organizationId = ${organizationId} LIMIT 1), 0) <> 0`);
+    conditions.push(sql`COALESCE((SELECT p.practiceStatus FROM plans p WHERE p.studentId = s.id AND p.organizationId = ${organizationId} LIMIT 1), '') <> '섭외완료'`);
+  }
+  return conditions.length ? sql`AND ${sql.join(conditions, sql` AND `)}` : sql``;
+}
+
+export async function listStudentsPage(params: CrmPageOptions & StudentPageFilters & {
+  organizationId: number; scopeIds?: number[]; assigneeFilterIds?: number[]; search: string;
+}) {
+  const database = await getDb();
+  if (!database) return { rows: [], total: 0 };
+  const organizationId = requireOrganizationId(params.organizationId);
+  let scope = params.scopeIds;
+  if (params.assigneeFilterIds !== undefined) {
+    scope = scope === undefined ? params.assigneeFilterIds : scope.filter(id => params.assigneeFilterIds!.includes(id));
+  }
+  if (scope !== undefined && !scope.length) return { rows: [], total: 0 };
+  const scopeSql = scope === undefined ? sql`` : sql`AND s.assigneeId IN (${sql.join(scope.map(id => sql`${id}`), sql`, `)})`;
+  const pageFilters: StudentPageFilters = params;
+  if (params.search.trim()) {
+    // Preserve partial name/phone/education-institution searches against decrypted results.
+    const rows = await listStudents(scope, { organizationId, pageFilters });
+    const term = params.search.trim().toLowerCase();
+    return crmPageSlice(rows.filter((row: any) =>
+      [row.clientName, row.course, row.institution].some(value => String(value ?? "").toLowerCase().includes(term)) ||
+      String(row.phone ?? "").includes(term)), params);
+  }
+  const [countRows] = await database.execute(sql`
+    SELECT COUNT(*) AS total FROM students s
+    WHERE s.organizationId = ${organizationId} AND s.deletedAt IS NULL
+    ${scopeSql} ${studentPageConditions(pageFilters, organizationId)}
+  `);
+  const rows = await listStudents(scope, { organizationId, pageFilters,
+    pageSlice: { limit: params.pageSize, offset: (params.page - 1) * params.pageSize } });
+  return { rows, total: Number((countRows as any[])[0]?.total ?? 0) };
 }
 
 export async function getStudent(
@@ -29284,7 +29384,7 @@ const organizationId = requireOrganizationId(params?.organizationId);
 export async function listAllSemesters(
   assigneeId?: number | number[],
   plannedMonthFilter?: string,
-  params?: { organizationId?: number | null }
+  params?: { organizationId?: number | null; approvalStatus?: string; pageSlice?: CrmSliceOptions; ids?: number[] }
 ) {
   const db = await getDb();
   if (!db) return [];
@@ -29322,9 +29422,16 @@ if (normalizedAssigneeIds.length > 0) {
 }
 
   if (plannedMonthFilter) {
-    conditions.push(sql`sem.plannedMonth = ${plannedMonthFilter}`);
+      conditions.push(sql`sem.plannedMonth = ${plannedMonthFilter}`);
   }
 
+  if (params?.ids !== undefined) {
+    if (!params.ids.length) return [];
+    conditions.push(sql`sem.id IN (${sql.join(params.ids.map(id => sql`${id}`), sql`, `)})`);
+  }
+  if (params?.approvalStatus) {
+    conditions.push(sql`sem.isCompleted = true`, sql`COALESCE(sem.actualAmount, 0) > 0`, sql`sem.approvalStatus = ${params.approvalStatus}`);
+  }
   const whereClause = sql`WHERE ${sql.join(conditions, sql` AND `)}`;
 
   const [rows] = await db.execute(sql`
@@ -29396,7 +29503,8 @@ if (normalizedAssigneeIds.length > 0) {
       ON plannedEi.id = sem.plannedInstitutionId
       AND plannedEi.organizationId = ${organizationId}
     ${whereClause}
-    ORDER BY sem.plannedMonth ASC, s.id ASC
+    ORDER BY sem.plannedMonth ASC, s.id ASC, sem.id ASC
+    ${params?.pageSlice ? sql`LIMIT ${params.pageSlice.limit} OFFSET ${params.pageSlice.offset}` : sql``}
   `);
 
   return ((rows as unknown) as any[]).map((row: any) => {
@@ -29415,6 +29523,30 @@ if (normalizedAssigneeIds.length > 0) {
       "-",
   };
 });
+}
+
+
+export async function listSemesterApprovalPage(params: CrmPageOptions & {
+  organizationId: number; scopeIds?: number[]; approvalStatus: string;
+}) {
+  const database = await getDb();
+  if (!database || (params.scopeIds !== undefined && !params.scopeIds.length)) return { rows: [], total: 0 };
+  const organizationId = requireOrganizationId(params.organizationId);
+  const scopeSql = params.scopeIds === undefined ? sql`` :
+    sql`AND s.assigneeId IN (${sql.join(params.scopeIds.map(id => sql`${id}`), sql`, `)})`;
+  const [counts] = await database.execute(sql`
+    SELECT COUNT(*) AS total FROM semesters sem
+    INNER JOIN students s ON sem.studentId = s.id AND s.organizationId = ${organizationId}
+    WHERE sem.organizationId = ${organizationId}
+      AND sem.isCompleted = true AND COALESCE(sem.actualAmount, 0) > 0
+      AND sem.approvalStatus = ${params.approvalStatus}
+    ${scopeSql}
+  `);
+  const rows = await listAllSemesters(params.scopeIds, undefined, {
+    organizationId, approvalStatus: params.approvalStatus,
+    pageSlice: { limit: params.pageSize, offset: (params.page - 1) * params.pageSize },
+  });
+  return { rows, total: Number((counts as any[])[0]?.total ?? 0) };
 }
 
 function validatePlanSummaryCounts(data: Partial<InsertPlan>) {
@@ -30470,6 +30602,7 @@ const organizationId = requireOrganizationId(params?.organizationId);
 export async function listPendingRefunds(params?: {
   organizationId?: number | null;
   assigneeIds?: number[];
+  pageSlice?: CrmSliceOptions;
 }) {
   const db = await getDb();
   if (!db) return [];
@@ -30514,15 +30647,33 @@ const assigneeFilter =
     LEFT JOIN users u ON u.id = s.assigneeId
     LEFT JOIN semesters sem ON sem.id = r.semesterId
     WHERE r.organizationId = ${organizationId}
-  AND s.organizationId = ${organizationId}
+   AND s.organizationId = ${organizationId}
   AND r.approvalStatus = '대기'
   ${assigneeFilter}
-    ORDER BY r.createdAt DESC
+    ORDER BY r.createdAt DESC, r.id DESC
+    ${params?.pageSlice ? sql`LIMIT ${params.pageSlice.limit} OFFSET ${params.pageSlice.offset}` : sql``}
   `);
 
   return ((rows as unknown) as any[]).map(
   (row: any) => decryptStudentJoinedRow(row)
 );
+}
+
+
+export async function listPendingRefundsPage(params: CrmPageOptions & {organizationId: number; scopeIds?: number[]}) {
+  const database = await getDb();
+  if (!database || (params.scopeIds !== undefined && !params.scopeIds.length)) return { rows: [], total: 0 };
+  const organizationId = requireOrganizationId(params.organizationId);
+  const scopeSql = params.scopeIds === undefined ? sql`` :
+    sql`AND s.assigneeId IN (${sql.join(params.scopeIds.map(id => sql`${id}`), sql`, `)})`;
+  const [counts] = await database.execute(sql`
+    SELECT COUNT(*) AS total FROM refunds r INNER JOIN students s ON s.id = r.studentId
+    WHERE r.organizationId = ${organizationId} AND s.organizationId = ${organizationId}
+      AND r.approvalStatus = '대기' ${scopeSql}
+  `);
+  const rows = await listPendingRefunds({ organizationId, assigneeIds: params.scopeIds,
+    pageSlice: { limit: params.pageSize, offset: (params.page - 1) * params.pageSize } });
+  return { rows, total: Number((counts as any[])[0]?.total ?? 0) };
 }
 
 export async function createRefund(data: InsertRefund) {
@@ -44892,7 +45043,27 @@ export async function listPracticeSupportRequests(params?: {
       Number(b.id || 0) -
       Number(a.id || 0)
     );
-  });
+    });
+}
+
+// Month options require only dates, not decrypted request rows.
+export async function listPracticeSupportMonthOptions(params: { organizationId: number; assigneeId?: number }) {
+  const database = await getDb();
+  if (!database) return [];
+  const organizationId = requireOrganizationId(params.organizationId);
+  const [rows] = await database.execute(sql`
+    SELECT DISTINCT LEFT(TRIM(COALESCE(NULLIF(psr.practiceDate,''), p.practiceDate, '')), 7) AS month
+    FROM practice_support_requests psr
+    INNER JOIN students s ON s.id = psr.studentId AND s.organizationId = psr.organizationId
+    LEFT JOIN plans p ON p.studentId = s.id AND p.organizationId = psr.organizationId
+    WHERE psr.organizationId = ${organizationId} AND s.approvalStatus = '승인'
+    ${params.assigneeId ? sql`AND s.assigneeId = ${params.assigneeId}` : sql``}
+    UNION
+    SELECT DISTINCT LEFT(TRIM(COALESCE(practiceDate, '')), 7) AS month
+    FROM practice_support_external_requests WHERE organizationId = ${organizationId}
+    ${params.assigneeId ? sql`AND assigneeId = ${params.assigneeId}` : sql``}
+  `);
+  return (rows as any[]).map(row => String(row.month || "")).filter(Boolean).sort();
 }
 
 export async function listPracticeSupportRequestsByStudent(

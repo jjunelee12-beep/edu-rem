@@ -1,3 +1,4 @@
+import { ListPagination, useListPagination, useDebouncedListValue } from "@/components/ListPagination";
 import { useState, useMemo, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -212,16 +213,8 @@ const { data: allUsers } =
     undefined,
     {
       enabled: canViewAssignee,
-    }
+        }
   );
-
-const { data: semesters, isLoading } =
-  trpc.semester.listAll.useQuery({
-    plannedMonth:
-      dateMode === "plannedMonth"
-        ? plannedMonth || undefined
-        : undefined,
-  });
 
   const userMap = useMemo(
     () => new Map(allUsers?.map((u: any) => [u.id, u.name || "이름없음"]) ?? []),
@@ -229,156 +222,22 @@ const { data: semesters, isLoading } =
   );
 
   const monthOptions = useMemo(() => getMonthOptions(), []);
-const actualStartDateOptions = useMemo(() => {
-  const rows = semesters ? [...semesters] : [];
 
-  const dates = rows
-    .map((s: any) => String(s.actualStartDate || "").slice(0, 10))
-    .filter((v) => /^\d{4}-\d{2}-\d{2}$/.test(v))
-    .filter((v) => {
-      if (!plannedMonth) return true;
-      return v.startsWith(plannedMonth);
-    });
-
-  return Array.from(new Set(dates)).sort();
-}, [semesters, plannedMonth]);
-
- const filtered = useMemo(() => {
-  const rows = semesters ? [...semesters] : [];
-  const term = searchTerm.trim().toLowerCase();
-  const assigneeTerm = assigneeSearch.trim().toLowerCase();
-
-  return rows.filter((s: any) => {
-const actualStartDate = String(s.actualStartDate || "").slice(0, 10);
-
-if (dateMode === "actualStartDate") {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(actualStartDate)) return false;
-
-  if (plannedMonth && !actualStartDate.startsWith(plannedMonth)) {
-    return false;
-  }
-
-  if (
-    selectedActualStartDate !== "all" &&
-    actualStartDate !== selectedActualStartDate
-  ) {
-    return false;
-  }
-}
-    const hasPlannedInfo =
-  !!s.plannedMonth ||
-  !!s.plannedInstitution ||
-  !!s.plannedInstitutionId ||
-  Number(s.plannedSubjectCount || 0) > 0 ||
-  Number(s.plannedAmount || 0) > 0;
-
-const hasPaymentInfo =
-  Number(s.actualAmount || 0) > 0 || !!s.actualPaymentDate;
-
-if (dateMode === "plannedMonth" && !hasPlannedInfo) return false;
-
-if (
-  dateMode === "actualStartDate" &&
-  !hasPlannedInfo &&
-  !actualStartDate
-) {
-  return false;
-}
-
-    if (filterUnassignedPractice && s.practiceStatus !== "미섭외") return false;
-
-    if (
-      filterPaymentPlanned &&
-      filterPaymentStatus === "all" &&
-      hasPaymentInfo
-    ) {
-      return false;
-    }
-
-    if (
-      filterSemesterOrder !== "all" &&
-      String(s.semesterOrder) !== String(filterSemesterOrder)
-    ) {
-      return false;
-    }
-
-    if (filterPaymentStatus === "unpaid" && hasPaymentInfo) {
-      return false;
-    }
-
-    if (filterPaymentStatus === "progress" && !hasPaymentInfo) {
-      return false;
-    }
-
-    if (filterPaymentStatus === "done" && !hasPaymentInfo) {
-      return false;
-    }
-
-    const assigneeName = (userMap.get(s.assigneeId) || "").toLowerCase();
-
-    const matchesSearch =
-      !term ||
-      s.clientName?.toLowerCase().includes(term) ||
-      s.phone?.includes(term) ||
-      s.course?.toLowerCase().includes(term) ||
-      s.plannedInstitution?.toLowerCase().includes(term) ||
-      s.actualInstitution?.toLowerCase().includes(term);
-
-    const matchesAssignee = !assigneeTerm || assigneeName.includes(assigneeTerm);
-
-    return matchesSearch && matchesAssignee;
-  });
-}, [
-  semesters,
-  searchTerm,
-  assigneeSearch,
-  filterUnassignedPractice,
-  filterPaymentPlanned,
-  filterSemesterOrder,
-  filterPaymentStatus,
-  userMap,
-dateMode,
-selectedActualStartDate,
-plannedMonth,
-]);
-
-  const unpaidList = useMemo(() => {
-  return filtered.filter(
-    (s: any) => !s.actualPaymentDate && Number(s.actualAmount || 0) <= 0
-  );
-}, [filtered]);
-
-  const unpaidGroupedByAssignee = useMemo(() => {
-    const map = new Map<
-      number,
-      {
-        assigneeId: number;
-        assigneeName: string;
-        count: number;
-        students: any[];
-      }
-    >();
-
-    unpaidList.forEach((row: any) => {
-      const assigneeId = Number(row.assigneeId || 0);
-      const assigneeName = userMap.get(assigneeId) || "미지정";
-
-      if (!map.has(assigneeId)) {
-        map.set(assigneeId, {
-          assigneeId,
-          assigneeName,
-          count: 0,
-          students: [],
-        });
-      }
-
-      const current = map.get(assigneeId)!;
-      current.count += 1;
-      current.students.push(row);
-    });
-
-    return Array.from(map.values()).sort((a, b) => b.count - a.count);
-  }, [unpaidList, userMap]);
+const utils = trpc.useUtils();
+const term = useDebouncedListValue(searchTerm).trim();
+const assigneeTerm = useDebouncedListValue(assigneeSearch).trim().toLowerCase();
+const pageFilters = {
+  plannedMonth, dateMode, selectedActualStartDate, search: term,
+  assigneeFilterIds: assigneeTerm ? (allUsers ?? []).filter((u: any) => String(userMap.get(u.id) || "").toLowerCase().includes(assigneeTerm)).map((u:any) => Number(u.id)) : undefined,
+  filterUnassignedPractice, filterPaymentPlanned, filterPaymentStatus, filterSemesterOrder,
+};
+const pager = useListPagination(JSON.stringify([user?.id, pageFilters]));
+const pageQuery = trpc.semester.listAllPage.useQuery({...pageFilters, page: pager.page, pageSize: pager.pageSize}, {enabled: isFilterHydrated});
+const { isLoading } = pageQuery;
+const filtered = pageQuery.data?.rows ?? [];
+const actualStartDateOptions = pageQuery.data?.actualStartDateOptions ?? [];
+const unpaidCount = pageQuery.data?.unpaidCount ?? 0;
+const unpaidGroupedByAssignee = (pageQuery.data?.unpaidGroups ?? []).map(group => ({...group, assigneeName: userMap.get(group.assigneeId) || "미지정"}));
 
   const statusBadge = (sem: any) => {
   if (sem.isCompleted) {
@@ -393,40 +252,21 @@ plannedMonth,
     <Badge className="bg-amber-100 text-amber-700 text-[10px]">
       결제예정
     </Badge>
-  );
+    );
 };
 
-  const totalPlanned = useMemo(() => {
-    return filtered.reduce((sum: number, s: any) => sum + Number(s.plannedAmount || 0), 0);
-  }, [filtered]);
 
-  const totalCompleted = useMemo(() => {
-  return filtered.reduce(
-    (sum: number, s: any) => sum + Number(s.actualAmount || 0),
-    0
-  );
-}, [filtered]);
-
-  const totalApprovedRefund = useMemo(() => {
-    const refundMap = new Map<number, number>();
-
-    filtered.forEach((s: any) => {
-      const studentId = Number(s.studentId);
-      const refundAmount = Number(s.approvedRefundAmount || 0);
-
-      if (!refundMap.has(studentId)) {
-        refundMap.set(studentId, refundAmount);
-      }
-    });
-
-    return Array.from(refundMap.values()).reduce((sum, v) => sum + v, 0);
-  }, [filtered]);
-
+  const totalPlanned = pageQuery.data?.totalPlanned ?? 0;
+  const totalCompleted = pageQuery.data?.totalCompleted ?? 0;
+  const totalApprovedRefund = pageQuery.data?.totalApprovedRefund ?? 0;
   const totalNetPaid = useMemo(() => {
     return Math.max(totalCompleted - totalApprovedRefund, 0);
   }, [totalCompleted, totalApprovedRefund]);
 
   const copyUnpaidList = async () => {
+    let unpaidList;
+    try { unpaidList = await utils.semester.listUnpaidForCurrentFilter.fetch(pageFilters); }
+    catch { toast.error("미결제 목록 조회에 실패했습니다."); return; }
     if (!unpaidList.length) {
       toast.error("현재 조건에서 미결제 대상자가 없습니다.");
       return;
@@ -451,10 +291,13 @@ plannedMonth,
       toast.success(`미결제 ${unpaidList.length}건이 클립보드에 복사되었습니다.`);
     } catch {
       toast.error("복사에 실패했습니다.");
-    }
+      }
   };
 
-  const sendPaymentReminder = () => {
+  const sendPaymentReminder = async () => {
+    let unpaidList;
+    try { unpaidList = await utils.semester.listUnpaidForCurrentFilter.fetch(pageFilters); }
+    catch { toast.error("미결제 목록 조회에 실패했습니다."); return; }
     if (!unpaidList.length) {
       toast.error("현재 조건에서 미결제 대상자가 없습니다.");
       return;
@@ -612,17 +455,19 @@ plannedMonth,
         </div>
 
         <button
-          type="button"
+           type="button"
           className="px-3 py-1.5 text-sm rounded bg-slate-900 text-white hover:bg-slate-800"
           onClick={copyUnpaidList}
+          disabled={pageQuery.isFetching || pageQuery.isError || !isFilterHydrated || term !== searchTerm.trim() || assigneeTerm !== assigneeSearch.trim().toLowerCase()}
         >
-          미결제 리스트 복사 ({unpaidList.length})
+          미결제 리스트 복사 ({unpaidCount})
         </button>
 
         <button
           type="button"
           className="px-3 py-1.5 text-sm rounded bg-blue-600 text-white hover:bg-blue-700"
           onClick={sendPaymentReminder}
+          disabled={pageQuery.isFetching || pageQuery.isError || !isFilterHydrated || term !== searchTerm.trim() || assigneeTerm !== assigneeSearch.trim().toLowerCase()}
         >
           미결제 알림 보내기
         </button>
@@ -653,9 +498,9 @@ plannedMonth,
                     </div>
                   ))}
 
-                  {group.students.length > 5 && (
+                  {group.count > 5 && (
                     <div className="text-xs text-muted-foreground">
-                      외 {group.students.length - 5}건
+                      외 {group.count - 5}건
                     </div>
                   )}
                 </div>
@@ -667,10 +512,10 @@ plannedMonth,
 
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <Card className="border-0 shadow-sm">
-          <CardContent className="pt-4 pb-3 px-4">
+           <CardContent className="pt-4 pb-3 px-4">
             <p className="text-xs text-muted-foreground">총 건수</p>
             <p className="text-xl font-bold">
-              {filtered.length}
+              {pageQuery.data?.total ?? 0}
               <span className="text-sm font-normal text-muted-foreground ml-1">건</span>
             </p>
           </CardContent>
@@ -867,6 +712,7 @@ plannedMonth,
           </table>
         </div>
       )}
+      <ListPagination {...pager} total={pageQuery.data?.total ?? 0} loading={pageQuery.isFetching} error={pageQuery.isError} />
     </div>
   );
 }

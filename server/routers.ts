@@ -570,7 +570,67 @@ function isAdminOrHost(user: any) {
   return (
     user?.role === "admin" ||
     user?.role === "host"
-  );
+   );
+}
+
+const crmPageInput = z.object({
+  page: z.number().int().min(1).max(1000000).default(1),
+  pageSize: z.union([z.literal(50), z.literal(100), z.literal(200)]).default(100),
+});
+const crmAssigneeFilter = z.array(z.number().int().positive()).max(10000).optional();
+const crmSemesterFilters = z.object({
+  plannedMonth: z.string().max(20).default(""),
+  dateMode: z.enum(["plannedMonth", "actualStartDate"]).default("plannedMonth"),
+  selectedActualStartDate: z.string().max(20).default("all"),
+  search: z.string().max(500).default(""),
+  assigneeFilterIds: crmAssigneeFilter,
+  filterUnassignedPractice: z.boolean().default(false),
+  filterPaymentPlanned: z.boolean().default(false),
+  filterPaymentStatus: z.string().max(30).default("all"),
+  filterSemesterOrder: z.string().max(30).default("all"),
+});
+
+async function crmListScope(ctx: any, organizationId: number): Promise<number[] | undefined> {
+  const currentUserId = Number(ctx.user?.id);
+  if (!Number.isSafeInteger(currentUserId) || currentUserId <= 0) {
+    throwAppError(ERROR_CODES.AUTH_REQUIRED, "사용자 정보를 확인할 수 없습니다.", 401);
+  }
+  if (isHost(ctx.user)) return undefined;
+  if (isAdmin(ctx.user)) {
+    const ids = await db.getUserTeamMemberIds(currentUserId, { organizationId });
+    return Array.from(new Set([currentUserId, ...ids.map(Number)])).filter(id => Number.isSafeInteger(id) && id > 0);
+  }
+  return [currentUserId];
+}
+
+async function crmSemesterFilteredRows(ctx: any, input: z.infer<typeof crmSemesterFilters>) {
+  const organizationId = getCtxOrganizationId(ctx);
+  const scope = await crmListScope(ctx, organizationId);
+  if (scope !== undefined && !scope.length) return { rows: [], dates: [] as string[] };
+  const raw = await db.listAllSemesters(scope, input.dateMode === "plannedMonth" ? input.plannedMonth || undefined : undefined, { organizationId });
+  const dates = Array.from(new Set(raw.map((s: any) => String(s.actualStartDate || "").slice(0,10))
+    .filter((v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && (!input.plannedMonth || v.startsWith(input.plannedMonth))))).sort() as string[];
+  const term = input.search.trim().toLowerCase();
+  const assignees = input.assigneeFilterIds === undefined ? null : new Set(input.assigneeFilterIds);
+  const rows = raw.filter((s: any) => {
+    const actual = String(s.actualStartDate || "").slice(0,10);
+    if (input.dateMode === "actualStartDate") {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(actual) || (input.plannedMonth && !actual.startsWith(input.plannedMonth))) return false;
+      if (input.selectedActualStartDate !== "all" && actual !== input.selectedActualStartDate) return false;
+    }
+    const hasPlannedInfo = !!s.plannedMonth || !!s.plannedInstitution || !!s.plannedInstitutionId ||
+      Number(s.plannedSubjectCount || 0) > 0 || Number(s.plannedAmount || 0) > 0;
+    const hasPaymentInfo = Number(s.actualAmount || 0) > 0 || !!s.actualPaymentDate;
+    if (input.dateMode === "plannedMonth" && !hasPlannedInfo) return false;
+    if (input.filterUnassignedPractice && s.practiceStatus !== "미섭외") return false;
+    if (input.filterPaymentPlanned && input.filterPaymentStatus === "all" && hasPaymentInfo) return false;
+    if (input.filterSemesterOrder !== "all" && String(s.semesterOrder) !== input.filterSemesterOrder) return false;
+    if (input.filterPaymentStatus === "unpaid" && hasPaymentInfo) return false;
+    if (["progress","done"].includes(input.filterPaymentStatus) && !hasPaymentInfo) return false;
+    if (assignees && !assignees.has(Number(s.assigneeId))) return false;
+    return !term || [s.clientName,s.course,s.plannedInstitution,s.actualInstitution].some(v => String(v ?? "").toLowerCase().includes(term)) || String(s.phone ?? "").includes(term);
+  });
+  return { rows, dates };
 }
 
 function isHost(user: any) {
@@ -18422,6 +18482,34 @@ await writeStudentAuditLog({
   }),
 
   practiceSupport: router({
+    listPage: protectedProcedure.input(crmPageInput.extend({
+      month:z.string().max(20).optional(),search:z.string().max(500).optional(),
+      status:z.enum(["전체","미섭외","섭외중","보류","섭외완료"]).default("전체"),
+      showCompleted:z.boolean().default(false),
+    })).query(async ({ctx,input})=>{
+      const organizationId=getCtxOrganizationId(ctx);
+      await assertOrganizationFeatureEnabled(organizationId,"allowPracticeCenter","현재 회사는 실습배정지원센터 기능을 사용할 수 없습니다.");
+      const assigneeId=isPracticeSupportManager(ctx.user)?undefined:Number(ctx.user.id);
+      if (assigneeId !== undefined && (!Number.isSafeInteger(assigneeId) || assigneeId<=0)) throwAppError(ERROR_CODES.AUTH_REQUIRED,"사용자 정보를 확인할 수 없습니다.",401);
+      const all=await db.listPracticeSupportRequests({organizationId,assigneeId,month:input.month,search:input.search});
+      const rows=all.filter((row:any)=>{
+        const status=String(row.coordinationStatus||"미섭외");
+        return (input.status==="전체"||status===input.status) && (input.showCompleted||input.status==="섭외완료"||status!=="섭외완료");
+      });
+      const result=db.crmPageSlice(rows,input);
+      const count=(s:string)=>rows.filter((row:any)=>String(row.coordinationStatus||"미섭외")===s).length;
+      return {...result,rows:isSuperhost(ctx.user)?maskPersonalDataList(result.rows as any[]):result.rows,
+        stats:{total:rows.length,pending:count("미섭외"),progressing:count("섭외중"),onHold:count("보류"),completed:count("섭외완료")}};
+    }),
+
+    monthOptions: protectedProcedure.query(async ({ctx})=>{
+      const organizationId=getCtxOrganizationId(ctx);
+      await assertOrganizationFeatureEnabled(organizationId,"allowPracticeCenter","현재 회사는 실습배정지원센터 기능을 사용할 수 없습니다.");
+      const assigneeId=isPracticeSupportManager(ctx.user)?undefined:Number(ctx.user.id);
+      if (assigneeId !== undefined && (!Number.isSafeInteger(assigneeId) || assigneeId<=0)) throwAppError(ERROR_CODES.AUTH_REQUIRED,"사용자 정보를 확인할 수 없습니다.",401);
+      return db.listPracticeSupportMonthOptions({organizationId,assigneeId});
+    }),
+
     list: protectedProcedure
   .input(
     z
@@ -35131,6 +35219,19 @@ messageData.workflow = {
 }),
   consultation: router({
   
+listPage: protectedProcedure.input(crmPageInput.extend({
+      showAll: z.boolean().default(false), showRegistered: z.boolean().default(false),
+      search: z.string().max(500).default(""), assigneeFilterIds: crmAssigneeFilter,
+    })).query(async ({ctx, input}) => {
+      const organizationId = getCtxOrganizationId(ctx);
+      const userId = Number(ctx.user.id);
+      if (!Number.isSafeInteger(userId) || userId <= 0) throwAppError(ERROR_CODES.AUTH_REQUIRED, "사용자 정보를 확인할 수 없습니다.", 401);
+      const scopeIds = input.showAll ? await crmListScope(ctx, organizationId) : [userId];
+      const result = await db.listConsultationsPage({ ...input, organizationId, scopeIds });
+      const duplicates = await db.getConsultationDuplicateOwners(result.rows, organizationId);
+      return { ...result, rows: result.rows.map(row => ({ ...row, duplicateOwners: duplicates[Number(row.id)] || [] })) };
+    }),
+
 list: protectedProcedure
   .input(
     z.object({
@@ -35650,9 +35751,18 @@ restore: hostProcedure
     return { success: true };
   }),
 
-  }),
+    }),
 
  student: router({
+  listPage: protectedProcedure.input(crmPageInput.extend({
+    showCompleted: z.boolean().default(false), filterApproval: z.string().max(40).default("all"),
+    filterPractice: z.boolean().default(false), search: z.string().max(500).default(""),
+    assigneeFilterIds: crmAssigneeFilter,
+  })).query(async ({ctx,input}) => {
+    const organizationId = getCtxOrganizationId(ctx);
+    return db.listStudentsPage({ ...input, organizationId, scopeIds: await crmListScope(ctx, organizationId) });
+  }),
+
   list: protectedProcedure.query(async ({ ctx }) => {
     const organizationId = getCtxOrganizationId(ctx);
     const currentUserId = Number(ctx.user.id) || 0;
@@ -36459,6 +36569,41 @@ const student = await db.getStudent(input.studentId, {
         return db.listSemesters(input.studentId, {
   organizationId,
 });
+      }),
+
+    listAllPage: protectedProcedure.input(crmPageInput.merge(crmSemesterFilters)).query(async ({ctx,input}) => {
+      const { rows, dates } = await crmSemesterFilteredRows(ctx,input);
+      const unpaid = rows.filter((s: any) => !s.actualPaymentDate && Number(s.actualAmount || 0) <= 0);
+      const refunds = new Map<number,number>();
+      const groups = new Map<number,{assigneeId:number;count:number;students:any[]}>();
+      for (const row of rows) if (!refunds.has(Number(row.studentId))) refunds.set(Number(row.studentId),Number(row.approvedRefundAmount || 0));
+      for (const row of unpaid) {
+        const id = Number(row.assigneeId || 0);
+        const group = groups.get(id) ?? {assigneeId:id,count:0,students:[]};
+        group.count++;
+        if (group.students.length < 5) group.students.push({id:row.id,clientName:row.clientName,phone:row.phone,semesterOrder:row.semesterOrder});
+        groups.set(id,group);
+      }
+      return { ...db.crmPageSlice(rows,input), actualStartDateOptions: dates,
+        unpaidCount: unpaid.length, unpaidGroups: Array.from(groups.values()).sort((a,b)=>b.count-a.count),
+        totalPlanned: rows.reduce((sum:number,row:any)=>sum+Number(row.plannedAmount||0),0),
+        totalCompleted: rows.reduce((sum:number,row:any)=>sum+Number(row.actualAmount||0),0),
+        totalApprovedRefund: Array.from(refunds.values()).reduce((a,b)=>a+b,0),
+      };
+    }),
+
+    listUnpaidForCurrentFilter: protectedProcedure.input(crmSemesterFilters).query(async ({ctx,input}) => {
+      const { rows } = await crmSemesterFilteredRows(ctx,input);
+      return rows.filter((s:any)=>!s.actualPaymentDate && Number(s.actualAmount||0)<=0).map((s:any)=>({
+        studentId:s.studentId, clientName:s.clientName, phone:s.phone, semesterOrder:s.semesterOrder,
+        plannedMonth:s.plannedMonth, course:s.course, assigneeId:s.assigneeId,
+      }));
+    }),
+
+    approvalPage: protectedProcedure.input(crmPageInput.extend({approvalStatus:z.enum(["대기","승인","불승인"])}))
+      .query(async ({ctx,input})=>{
+        const organizationId=getCtxOrganizationId(ctx);
+        return db.listSemesterApprovalPage({...input,organizationId,scopeIds:await crmListScope(ctx,organizationId)});
       }),
 
    listAll: protectedProcedure
@@ -37287,6 +37432,12 @@ const student = await db.getStudent(input.studentId, {
   organizationId,
 });
       }),
+
+    listPendingPage: protectedProcedure.input(crmPageInput).query(async ({ctx,input})=>{
+      if (!isAdminOrHost(ctx.user)) throwAppError(ERROR_CODES.PERMISSION_DENIED,"관리자 또는 호스트만 확인할 수 있습니다.",403);
+      const organizationId=getCtxOrganizationId(ctx);
+      return db.listPendingRefundsPage({...input,organizationId,scopeIds:await crmListScope(ctx,organizationId)});
+    }),
 
     listPending: protectedProcedure.query(
   async ({ ctx }) => {

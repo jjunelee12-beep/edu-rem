@@ -1,3 +1,4 @@
+import { ListPagination, useListPagination, useDebouncedListValue } from "@/components/ListPagination";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -95,19 +96,16 @@ const designContext = trpc.plan.getInitialDesignContext.useQuery(
   { studentId: designStudentId ?? 0 },
   {
     enabled: designStudentId !== null,
-    staleTime: 0,
+     staleTime: 0,
   },
 );
-  const { data: students, isLoading } =
-  trpc.student.list.useQuery(undefined, {
-    refetchOnMount: "always",
-  });
   const { data: allUsers } = trpc.users.list.useQuery();
 
   const updateMut = trpc.student.update.useMutation({
-    onSuccess: () => utils.student.list.invalidate(),
+    onSuccess: () => Promise.all([utils.student.list.invalidate(), utils.student.listPage.invalidate()]),
     onError: (e) => toast.error(e.message),
   });
+
 
   const viewStateKey = `${organizationSlug}:${user?.id ?? "unknown"}`;
 
@@ -132,40 +130,8 @@ const saveStudentListScroll = () => {
     contentTop: content?.scrollTop ?? 0,
     contentLeft: content?.scrollLeft ?? 0,
     tableLeft: studentTableRef.current?.scrollLeft ?? 0,
-  });
+   });
 };
-
-useEffect(() => {
-  if (!user?.id || isLoading || !students) return;
-  if (scrollRestoredRef.current) return;
-
-  const saved = studentListScrollCache.get(viewStateKey);
-  if (!saved) return;
-
-  const frame = requestAnimationFrame(() => {
-    const content = getContentScrollElement();
-
-    if (content) {
-      content.scrollTop = saved.contentTop;
-      content.scrollLeft = saved.contentLeft;
-    }
-
-    if (studentTableRef.current) {
-      studentTableRef.current.scrollLeft = saved.tableLeft;
-    }
-
-    window.scrollTo({
-      top: saved.windowTop,
-      left: saved.windowLeft,
-      behavior: "instant",
-    });
-
-    scrollRestoredRef.current = true;
-    studentListScrollCache.delete(viewStateKey);
-  });
-
-  return () => cancelAnimationFrame(frame);
-}, [viewStateKey, user?.id, isLoading, students]);
 
 const [initialViewState] = useState<StudentListViewState>(
   () =>
@@ -233,40 +199,52 @@ useEffect(() => {
     [allUsers]
   );
 
-  const handlePhoneInput = (v: string) => v.replace(/\D/g, "").slice(0, 11);
+   const handlePhoneInput = (v: string) => v.replace(/\D/g, "").slice(0, 11);
 
-  const filtered = useMemo(() => {
-    return (students || []).filter((s: any) => {
-      if (!showCompleted && isClosedStatus(s.status)) return false;
-      if (filterApproval !== "all" && s.approvalStatus !== filterApproval) return false;
-      if (filterAssignee !== "all" && String(s.assigneeId) !== filterAssignee) return false;
-      if (filterPractice && !(s.hasPractice && s.practiceStatus !== "섭외완료")) return false;
 
-      const term = searchTerm.trim().toLowerCase();
-      const assigneeTerm = assigneeSearch.trim().toLowerCase();
-      const assigneeName = (userMap.get(s.assigneeId) || "").toLowerCase();
+  const term = useDebouncedListValue(searchTerm).trim();
+  const assigneeTerm = useDebouncedListValue(assigneeSearch).trim().toLowerCase();
+  const assigneeFilterIds = assigneeTerm
+    ? (allUsers ?? []).filter((u: any) => String(userMap.get(u.id) || "").toLowerCase().includes(assigneeTerm) && (filterAssignee === "all" || String(u.id) === filterAssignee)).map((u: any) => Number(u.id))
+    : filterAssignee === "all" ? undefined : [Number(filterAssignee)].filter(id => id > 0);
+  const pageFilters = { showCompleted, filterApproval, filterPractice, search: term, assigneeFilterIds };
+  const pager = useListPagination(JSON.stringify([viewStateKey, pageFilters]), "students:" + viewStateKey);
+  const pageQuery = trpc.student.listPage.useQuery({ ...pageFilters, page: pager.page, pageSize: pager.pageSize }, {refetchOnMount: "always"});
+  const { isLoading } = pageQuery;
+  const students = pageQuery.data?.rows;
+  const filtered = students ?? [];
 
-      const matchesSearch =
-        !term ||
-        s.clientName?.toLowerCase().includes(term) ||
-        s.phone?.includes(term) ||
-        s.course?.toLowerCase().includes(term) ||
-        s.institution?.toLowerCase().includes(term);
+useEffect(() => {
+  if (!user?.id || isLoading || !students) return;
+  if (scrollRestoredRef.current) return;
 
-      const matchesAssignee = !assigneeTerm || assigneeName.includes(assigneeTerm);
+  const saved = studentListScrollCache.get(viewStateKey);
+  if (!saved) return;
 
-      return matchesSearch && matchesAssignee;
+  const frame = requestAnimationFrame(() => {
+    const content = getContentScrollElement();
+
+    if (content) {
+      content.scrollTop = saved.contentTop;
+      content.scrollLeft = saved.contentLeft;
+    }
+
+    if (studentTableRef.current) {
+      studentTableRef.current.scrollLeft = saved.tableLeft;
+    }
+
+    window.scrollTo({
+      top: saved.windowTop,
+      left: saved.windowLeft,
+      behavior: "instant",
     });
-  }, [
-    students,
-    showCompleted,
-    filterApproval,
-    filterAssignee,
-    filterPractice,
-    searchTerm,
-    assigneeSearch,
-    userMap,
-  ]);
+
+    scrollRestoredRef.current = true;
+    studentListScrollCache.delete(viewStateKey);
+  });
+
+  return () => cancelAnimationFrame(frame);
+}, [viewStateKey, user?.id, isLoading, students]);
 
   const handleCellBlur = (id: number, field: string, value: string) => {
     const payload: any = { id };
@@ -443,7 +421,7 @@ useEffect(() => {
                 <StudentInlineRow
   key={s.id}
   item={s}
-  rowNum={idx + 1}
+  rowNum={(pager.page - 1) * pager.pageSize + idx + 1}
   isAdmin={!!isAdmin}
   userMap={userMap}
   onBlur={handleCellBlur}
@@ -483,10 +461,10 @@ onDetail={(id) => {
               )}
             </tbody>
           </table>
-        </div>
+         </div>
       )}
 
-      <p className="text-xs text-muted-foreground">총 {filtered.length}명 표시</p>
+      <ListPagination {...pager} total={pageQuery.data?.total ?? 0} loading={pageQuery.isFetching} error={pageQuery.isError} />
     <Dialog
   open={designStudentId !== null}
   onOpenChange={(open) => {
@@ -630,9 +608,9 @@ function InitialDesignSemesterTable({
 
   const utils = trpc.useUtils();
 
-  const saveDesign = trpc.plan.saveInitialDesign.useMutation({
+   const saveDesign = trpc.plan.saveInitialDesign.useMutation({
     onSuccess: ({ studentId }) => {
-      void utils.student.list.invalidate();
+      void Promise.all([utils.student.list.invalidate(), utils.student.listPage.invalidate()]);
       void utils.plan.getInitialDesignContext.invalidate({ studentId });
       toast.success("플랜을 저장했습니다.");
       onSaved(studentId);

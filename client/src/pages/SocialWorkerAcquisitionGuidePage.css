@@ -386,3 +386,9 @@
 .welfare-acquisition-guide.cl-guide-support .cl-guide-intro .cl-support-poster{border:0;border-radius:0}
 .welfare-acquisition-guide.cl-guide-support .cl-support-section.cl-pale{background:#f2f7ff}
 .welfare-acquisition-guide.cl-guide-support .cl-guide-end{padding:22px;text-align:center;color:#075bd8;font-weight:800}
+
+/* Shared support redesign: no legacy card gaps or competing slide dimensions. */
+.welfare-acquisition-guide.cl-guide-support .cl-guide-intro,
+.welfare-acquisition-guide.cl-guide-support .cl-support-section{margin:0;border-radius:0;box-shadow:none;border-left:0;border-right:0;border-bottom:0}
+.welfare-acquisition-guide.cl-guide-support .cl-guide-intro .cl-support-poster{width:100%;max-width:600px;height:auto;margin:auto;aspect-ratio:auto}
+.welfare-acquisition-guide.cl-guide-support .cl-registration-cta{background:#123d7d!important}

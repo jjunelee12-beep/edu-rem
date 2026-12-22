@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ConsultationForm, {
   type PreStudyConsultation,
 } from "@/components/ConsultationForm";
@@ -15,25 +15,31 @@ const checks = [["필수과목 설계","10 / 10"],["선택과목 설계","7 / 7"
 const admin = [["학습자등록","학점은행제 학습자로 등록"],["학점인정신청","이수한 과목을 학점으로 인정"],["학위신청 (해당자)","학위 취득요건 및 신청기간 확인"],["자격증 신청","최종 요건 확인 후 협회 신청"]];
 const supportImageRoot = "/images/employment-center/consultation/";
 const cbSearch = "https://www.cb.or.kr/creditbank/eduOrg/nEduOrg1_3_List.do";
-const supportChoices = [
-  { image: "02-learning.png", question: "나이가 많은데 온라인 수업을 잘 따라갈 수 있을까요?", answer: "처음 시작하시는 분도 수업 방법과 학사일정을 차근차근 안내받을 수 있습니다." },
-  { image: "03-management.png", question: "일하거나 아이를 돌보면서 수업을 놓치면 어떡하죠?", answer: "담당자 안내와 주요 일정 알림으로 학습할 때 필요한 내용을 확인할 수 있도록 지원합니다." },
-  { image: "04-practice.png", question: "실습기관은 직접 구하고 세미나는 멀리까지 가야 하나요?", answer: "거주지와 가능 일정을 고려해 가까운 실습교육원과 실습기관을 우선적으로 배정 지원합니다. 실제 배정은 모집 여부와 일정에 따라 달라질 수 있습니다." },
-  { image: "06-academic-system.png", question: "담당자를 믿고 시작했는데 제대로 관리받지 못하면요?", answer: "학기별 진행상황과 설계안전검사, 실습 배정까지 실제 학사관리시스템에서 확인할 수 있습니다." },
-  { image: "05-administration.png", question: "행정절차를 몰라서 자격증 신청이 늦어지면요?", answer: "학습자등록, 학점인정신청, 학위신청(해당자), 자격증 신청 시기를 단계별로 확인합니다." },
-  { image: "07-employment.png", question: "자격증을 취득하면 어디에서 일할 수 있을까요?", answer: "취득 전후 지역 사회복지시설과 공공기관 등의 채용정보를 알아볼 수 있습니다. 채용정보 제공이며 취업을 보장하지 않습니다." },
-] as const;
+const supportPosters = {
+  "01-main.png": { height: 1080, alt: "비용은 합리적으로, 관리는 세심하게. 기수별 선착순 30명" },
+  "02-choice.png": { height: 1080, alt: "자격증 취득 기준은 같지만 관리의 차이는 있습니다" },
+  "03-all-support.png": { height: 1200, alt: "이론수업, 현장실습, 행정절차, 자격증 신청, 일자리 정보까지 전 과정 지원" },
+  "04-cohort.png": { height: 1080, alt: "한 분 한 분을 위한 기수별 선착순 30명" },
+  "05-learning.png": { height: 1080, alt: "일과 육아를 병행해도 수업 일정을 놓치지 않도록" },
+  "06-practice.png": { height: 1200, alt: "실습 예정월 및 배정 진행상태 실제 화면 예시" },
+  "07-academic-system.png": { height: 1350, alt: "자격증 신청 예상일 및 학기별 진행현황 실제 화면 예시" },
+  "08-safety-check.png": { height: 1280, alt: "학습설계 현황 및 안전검사 실제 화면 예시" },
+  "09-administration.png": { height: 1200, alt: "개인별 행정절차 일정 실제 화면 예시" },
+  "10-practice-map.png": { height: 1200, alt: "실습기관 지도와 거리순 목록 실제 화면 예시" },
+  "11-employment.png": { height: 1350, alt: "사회복지 분야 일자리 검색 지도 실제 화면 예시" },
+  "12-safe-registration.png": { height: 1080, alt: "평가인정 교육원 직접 확인 및 공식 홈페이지 결제" },
+} as const;
+type PosterFile = keyof typeof supportPosters;
 
 const compareItems = [
-  "전체 교육비, 학기별 수강료·실습비·행정절차 및 자격증 신청비용을 안내받았나요?",
-  "개인별 학습설계를 직접 확인할 수 있나요?",
-  "수강과목의 누락과 중복을 검사할 수 있나요?",
-  "실습기관 목록만 제공하는지, 조건에 맞는 배정까지 지원하는지 확인했나요?",
-  "거주지와 일정에 맞춰 실습교육원 및 세미나를 안내받나요?",
-  "행정절차의 신청 일정과 방법을 안내받을 수 있나요?",
-  "자격증 취득 전후 사회복지 분야 일자리 정보를 제공하나요?",
-  "등록 전 실제 학습관리 서비스를 체험할 수 있나요?",
-  "수강과목 및 결제금액을 교육원 공식 홈페이지에서 확인하나요?",
+  "전체 취득기간과 비용을 투명하게 안내받았나요?",
+  "개인별 학습설계와 안전검사를 확인할 수 있나요?",
+  "수업 일정 및 알림 서비스가 제공되나요?",
+  "실습기관과 세미나 배정을 지원하나요?",
+  "행정절차 및 자격증 신청까지 안내하나요?",
+  "취득 이후 일자리 정보를 확인할 수 있나요?",
+  "등록 전에 실제 학습관리시스템을 체험할 수 있나요?",
+  "교육원 공식 홈페이지에서 직접 결제하나요?",
 ] as const;
 
 type SupportModal = "certificate" | "portal" | "practice" | "jobs" | "institution";
@@ -51,48 +57,19 @@ const modalRoutes: Record<Exclude<SupportModal, "institution">, string> = {
   jobs: "/employment-center?section=jobs&embed=1",
 };
 
-function SupportPoster({ file, alt, eager = false }: {file: string; alt: string; eager?: boolean}) {
-  return <img className="cl-support-poster" src={supportImageRoot + file} alt={alt}
-    width={1080} height={1350} loading={eager ? "eager" : "lazy"} decoding="async" />;
+function SupportPoster({ file, eager = false }: { file: PosterFile; eager?: boolean }) {
+  const poster = supportPosters[file];
+  return <img className="cl-support-poster" src={supportImageRoot + file} alt={poster.alt}
+    width={1080} height={poster.height} loading={eager ? "eager" : "lazy"} decoding="async" />;
 }
 
-function ConcernCarousel() {
-  const [active, setActive] = useState(0);
-  const touchStart = useRef<number | null>(null);
-  const id = useId();
-  const item = supportChoices[active];
-  const move = (delta: number) => setActive(i => (i + delta + supportChoices.length) % supportChoices.length);
-  return <div className="cl-concern-carousel" role="region" aria-roledescription="슬라이드" aria-label="학습 고민과 해결 방법"
-    onKeyDown={e => {
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        e.preventDefault();
-        move(e.key === "ArrowLeft" ? -1 : 1);
-      }
-    }}>
-    <div className="cl-concern-slide" key={active} id={id}
-      onTouchStart={e => { touchStart.current = e.touches[0]?.clientX ?? null; }}
-      onTouchEnd={e => {
-        const x = touchStart.current;
-        touchStart.current = null;
-        const end = e.changedTouches[0]?.clientX;
-        if (x != null && end != null && Math.abs(end - x) > 50) move(end < x ? 1 : -1);
-      }}>
-      <div className="cl-concern-question">{item.question}</div>
-      <SupportPoster file={item.image} alt={item.question} />
-      <p>{item.answer}</p>
-    </div>
-    <div className="cl-carousel-controls">
-      <button type="button" aria-label="이전 고민" aria-controls={id} onClick={() => move(-1)}>‹</button>
-      <span aria-live="polite">{active + 1} / {supportChoices.length}</span>
-      <button type="button" aria-label="다음 고민" aria-controls={id} onClick={() => move(1)}>›</button>
-    </div>
-    <div className="cl-carousel-dots">
-      {supportChoices.map((item, i) => <button type="button" key={item.image}
-        aria-label={`${i + 1}번째 고민: ${item.question}`} aria-current={active === i ? "true" : undefined}
-        onClick={() => setActive(i)} />)}
-    </div>
-  </div>;
-}
+const customerConcerns: { question: string; answer: string; file: PosterFile }[] = [
+  { question: "나이가 많은데 수업을 잘할 수 있을까요?", answer: "처음 시작하시는 분도 수업 방법부터 단계별로 안내합니다. 일과 육아를 병행하면서 주요 일정을 놓치지 않도록 지원합니다.", file: "05-learning.png" },
+  { question: "실습기관과 세미나를 직접 구해야 하나요?", answer: "거주지와 희망 일정에 맞는 실습교육원·기관 배정을 지원합니다. 실제 배정은 모집 여부와 일정에 따라 달라질 수 있습니다.", file: "06-practice.png" },
+  { question: "과목을 잘못 듣거나 취득이 늦어지면요?", answer: "필요한 과목의 누락·중복과 학습설계 조건을 확인하여 불필요한 추가 수강과 취득 지연을 예방하도록 지원합니다.", file: "08-safety-check.png" },
+  { question: "복잡한 행정절차를 놓치면 어떡하죠?", answer: "학습자등록부터 자격증 신청까지 개인별 신청 일정과 방법을 안내합니다.", file: "09-administration.png" },
+  { question: "자격증 취득 후 어디에서 일할 수 있을까요?", answer: "지역별 사회복지시설 및 공공기관 채용정보를 제공합니다. 채용정보 제공이며 취업을 보장하지 않습니다.", file: "11-employment.png" },
+];
 
 function SupportComparison() {
   const [checked, setChecked] = useState<boolean[]>(() => compareItems.map(() => false));
@@ -108,7 +85,10 @@ function SupportComparison() {
   </div>;
 }
 
-export function SupportServiceOverview() {
+export function SupportServiceOverview({ onConsultation }: { onConsultation?: () => void } = {}) {
+  const [previewFile, setPreviewFile] = useState<PosterFile | null>(null);
+  const [institutionName, setInstitutionName] = useState("올티칭");
+  const [copyNotice, setCopyNotice] = useState("");
   const [modal, setModal] = useState<SupportModal | null>(null);
   const [frame, setFrame] = useState("");
   const [busy, setBusy] = useState(false);
@@ -127,7 +107,7 @@ export function SupportServiceOverview() {
   async function openModal(kind: SupportModal) {
     const current = ++request.current;
     setModal(kind); setFrame(""); setBusy(false); setError(""); setNotice("");
-    if (kind === "institution") return;
+    if (kind === "institution") { setCopyNotice(""); return; }
     if (kind === "certificate") { setFrame(modalRoutes[kind]); return; }
     setBusy(true);
     try {
@@ -179,74 +159,114 @@ export function SupportServiceOverview() {
   }, []);
 
   return <>
-    <section className="cl-section cl-support-section slide" data-reveal>
-      <div className="cl-heading"><h2>일과 육아를 병행하면서도<br/><em>쉽고 안전하게.</em></h2>
-        <p>시작부터 자격증 신청까지 학습담당자와 함께 준비합니다.</p></div>
-      <div className="cl-support-steps">
-        <article><h3>온라인 이론수업</h3><p>내 일정에 맞춰 수업을 듣고 학사일정을 확인합니다.</p></article>
-        <article><h3>현장실습</h3><p>실습배정지원센터에서 거주지와 일정에 맞는 교육원·기관을 찾아 배정을 지원합니다.</p></article>
-        <article><h3>행정절차 및 자격증 신청</h3><p>필요한 절차와 신청 시기를 학사관리시스템에서 확인합니다.</p></article>
+    <section className="cl-section cl-support-section cl-poster-section slide" data-reveal>
+      <SupportPoster file="02-choice.png" />
+      <div className="cl-compact-info">
+        <p>국가평생교육진흥원 학점은행제 제도와 한국사회복지사협회 자격관리 기준에 따라 준비합니다. 이수내역과 관리 방식에 따라 실제 일정과 학습 부담은 달라질 수 있습니다.</p>
+        <button type="button" className="cl-button cl-support-action" onClick={() => void openModal("certificate")}>자격증 신청 예상일 확인하기 →</button>
+        <small className="cl-support-note">정상 이수와 행정절차 완료를 전제로 한 예상 일정입니다.</small>
       </div>
-      <div className="cl-support-reference">
-        <strong>교육원은 달라도 자격증 취득 기준은 같습니다.</strong>
-        <p>국가평생교육진흥원 학점은행제 제도와 한국사회복지사협회 자격관리 기준에 맞춰 계획합니다. 개인별 이수내역과 관리에 따라 실제 일정은 달라질 수 있습니다.</p>
-      </div>
-      <SupportPoster file="06b-expected-date.png" alt="내 자격증 신청일 미리 확인하기" />
-      <button type="button" className="cl-button cl-support-action" onClick={() => void openModal("certificate")}>자격증 신청 예상일 확인하기 →</button>
-      <small className="cl-support-note">최단 일정 기준으로 정상 이수와 행정절차를 전제로 계산하며 실제 일정과 다를 수 있습니다.</small>
+    </section>
+    <section className="cl-section cl-support-section cl-poster-section cl-pale slide" data-reveal>
+      <SupportPoster file="03-all-support.png" />
+      <p className="cl-support-body cl-support-center">단순히 수업만 안내하지 않습니다. 이론수업부터 실습, 행정절차, 자격증 신청, 취득 이후 일자리 정보까지 지원합니다.</p>
+    </section>
+    <section className="cl-section cl-support-section cl-poster-section slide" data-reveal>
+      <SupportPoster file="04-cohort.png" />
+      <p className="cl-support-body cl-support-center">등록 이후에도 안심하고 진행하실 수 있도록 한 분 한 분의 취득과정을 세심하게 관리합니다. 정원 마감 시 다음 개강반으로 안내합니다.</p>
     </section>
     <section className="cl-section cl-support-section cl-pale slide" data-reveal>
-      <div className="cl-heading"><h2>시작하기 전부터<br/><em>고민되시죠?</em></h2><p>모든 고민을 한 번에 해결할 수 있도록 지원합니다.</p></div>
-      <ConcernCarousel />
-    </section>
-    <section className="cl-section cl-support-section slide" data-reveal>
-      <div className="cl-heading"><h2>비슷한 수강료라면,<br/><em>어디까지 관리받고 싶으세요?</em></h2>
-        <p>등록 전에는 관리해 준다는 말을 듣기 쉽지만, 어떤 관리인지 직접 확인할 수 있어야 합니다. 시작하기 전에 운영 중인 서비스를 보여드립니다.</p></div>
-      <SupportPoster file="08-cohort.png" alt="한 분 한 분을 위해 기수별 선착순 30명" />
-      <p className="cl-support-body">학습관리 소홀로 발생할 수 있는 불안함을 줄이기 위해 기수별 30명 기준으로 진행합니다. 정원이 마감되면 다음 기수를 안내합니다.</p>
-    </section>
-    <section className="cl-section cl-support-section cl-pale slide" data-reveal>
-      <div className="cl-heading"><h2>믿고 맡기는 관리에서<br/><em>확인하고 안심하는 관리로.</em></h2></div>
-      <SupportPoster file="06-academic-system.png" alt="나의 취득과정을 한눈에 확인하는 학사관리시스템" />
-      <p className="cl-support-body">학기별 수강 진행상황, 학습설계 안전검사, 실습 배정, 행정절차 일정을 직접 확인하세요.</p>
-      <SupportPoster file="10-experience.png" alt="실제 운영 중인 학사관리시스템 24시간 체험" />
-      <button type="button" className="cl-button cl-support-action" onClick={() => void openModal("portal")}>학사관리시스템 체험하기 →</button>
-      <small className="cl-support-note">테스트 계정으로 실제 서비스를 처음 체험한 시점부터 24시간 이용 가능합니다. 체험은 조회용입니다.</small>
-      <div className="cl-service-cards">
-        <article><SupportPoster file="04b-practice-map.png" alt="실습기관 지도" />
-          <button type="button" className="cl-button cl-support-action" onClick={() => void openModal("practice")}>실습기관 찾기 →</button></article>
-        <article><SupportPoster file="07-employment.png" alt="사회복지 분야 일자리 정보" />
-          <button type="button" className="cl-button cl-support-action" onClick={() => void openModal("jobs")}>일자리 찾기 →</button></article>
+      <div className="cl-heading"><h2>저희와 함께 진행하신다면<br/><em>걱정은 줄이고, 더 편하게.</em></h2><p>회원님이 걱정하시는 부분을 저희도 잘 알고 있습니다.</p></div>
+      <div className="cl-customer-concerns">
+        {customerConcerns.map(({ question, answer, file }) => (
+          <article className="cl-customer-card" key={file}>
+            <h3>{question}</h3><p>{answer}</p>
+            <button type="button" className="cl-preview-link" onClick={() => setPreviewFile(file)}>안내 화면 크게 보기 <span aria-hidden="true">›</span></button>
+          </article>
+        ))}
       </div>
     </section>
     <section className="cl-section cl-support-section slide" data-reveal>
-      <div className="cl-heading"><h2>투명한 등록과<br/><em>안전한 결제 원칙.</em></h2></div>
-      <SupportPoster file="09-safe-registration.png" alt="투명한 등록, 안전한 결제" />
-      <ol className="cl-registration-steps">
-        <li>개인별 학습설계와 교육과정 확인</li>
-        <li>평가인정 교육훈련기관과 학습과정 확인</li>
-        <li>안내받은 교육원 공식 홈페이지에서 회원가입</li>
-        <li>담당자가 안내한 수강과목과 결제금액 확인</li>
-        <li>교육원 공식 홈페이지에서 직접 결제</li>
-      </ol>
-      <div className="cl-support-reference"><strong>담당자 개인계좌로 수강료를 입금하지 않습니다.</strong><p>실제 안내받은 교육원과 수강과목의 평가인정 여부를 확인한 뒤 결제하세요.</p></div>
-      <button type="button" className="cl-button cl-support-action" onClick={() => void openModal("institution")}>평가인정 교육훈련기관 확인하기 →</button>
-      <a className="cl-support-link" href="https://www.cb.or.kr/" target="_blank" rel="noopener noreferrer">국가평생교육진흥원 학점은행제 공식 홈페이지 ↗</a>
-      <a className="cl-support-link" href="https://www.welfare.net/lic" target="_blank" rel="noopener noreferrer">한국사회복지사협회 자격관리센터 ↗</a>
+      <div className="cl-heading"><h2>시작하기 전에<br/><em>실제로 어떻게 관리하는지<br/>직접 확인하세요.</em></h2>
+        <p>등록하기 전에는 누구나 관리를 잘해 준다고 이야기합니다. 저희는 운영 중인 서비스를 직접 확인하실 수 있도록 제공합니다.</p></div>
+      <article className="cl-service-feature">
+        <h3>학사관리시스템</h3>
+        <p>내 취득과정, 학기별 현황, 학습설계 점검, 실습 배정 및 행정절차 일정을 확인할 수 있습니다.</p>
+        <div className="cl-preview-grid">
+          {([["07-academic-system.png", "학기별 진행현황"], ["08-safety-check.png", "설계 안전검사"], ["06-practice.png", "실습 배정현황"], ["09-administration.png", "행정절차 일정"]] as const).map(([file, label]) => (
+            <button className="cl-preview-tile" key={file} type="button" onClick={() => setPreviewFile(file)}>
+              <SupportPoster file={file} /><span>{label} · 확대 ↗</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" className="cl-button cl-support-action" onClick={() => void openModal("portal")}>학사관리시스템 직접 체험하기 →</button>
+      </article>
+      <div className="cl-service-summary">
+        <article><div><h3>실습기관 찾기</h3><p>거주지 주변 실습기관을 지도와 거리순으로 확인하세요.</p></div>
+          <button type="button" className="cl-preview-link" onClick={() => setPreviewFile("10-practice-map.png")}>실제 화면 크게 보기 ↗</button>
+          <button type="button" className="cl-button cl-support-action" onClick={() => void openModal("practice")}>실습기관 찾기 체험 →</button>
+        </article>
+        <article><div><h3>사회복지 분야 일자리 정보</h3><p>지역별 사회복지시설 및 공공기관 채용정보를 확인하세요.</p></div>
+          <button type="button" className="cl-preview-link" onClick={() => setPreviewFile("11-employment.png")}>실제 화면 크게 보기 ↗</button>
+          <button type="button" className="cl-button cl-support-action" onClick={() => void openModal("jobs")}>일자리 찾기 체험 →</button>
+        </article>
+      </div>
+      <div className="cl-support-reference cl-trial-note">
+        <strong>등록 전 실제 시스템 24시간 체험</strong>
+        <p>테스트 계정은 최초 체험 시작 시점부터 24시간 동안 조회용으로 이용하실 수 있습니다.</p>
+        <a href="tel:01093117148">체험 문의 010-9311-7148</a>
+      </div>
     </section>
-    <section className="cl-section cl-support-section cl-pale slide" data-reveal>
-      <div className="cl-heading"><h2>어디에서 시작하시든<br/><em>이것만큼은 꼭 확인하세요.</em></h2><p>다른 교육원과 비교해 보실 때 활용하세요.</p></div>
+    <section className="cl-section cl-support-section cl-poster-section cl-pale slide" data-reveal>
+      <SupportPoster file="12-safe-registration.png" />
+      <div className="cl-compact-info">
+        <p>실제로 안내받은 교육원의 평가인정 여부와 수강과목·결제금액을 확인한 뒤 공식 홈페이지에서 직접 결제하세요.</p>
+        <button type="button" className="cl-button cl-support-action" onClick={() => void openModal("institution")}>평가인정 교육원 확인하기 →</button>
+        <a className="cl-support-link" href="https://www.cb.or.kr/" target="_blank" rel="noopener noreferrer">국가평생교육진흥원 학점은행제 공식 홈페이지 ↗</a>
+        <a className="cl-support-link" href="https://www.welfare.net/lic" target="_blank" rel="noopener noreferrer">한국사회복지사협회 자격관리센터 ↗</a>
+      </div>
+    </section>
+    <section className="cl-section cl-support-section slide" data-reveal>
+      <div className="cl-heading"><h2>어느 교육원에서 시작하시든<br/><em>비용과 관리 범위를 함께<br/>비교해 보세요.</em></h2></div>
       <SupportComparison />
     </section>
+    <section className="cl-section cl-support-section cl-registration-cta slide" data-reveal>
+      <div className="cl-heading"><h2>자격증 취득을 결심하셨다면,<br/>이제 어떻게 준비할지<br/><em>선택하세요.</em></h2><p>합리적인 비용과 체계적인 관리, 어느 하나도 포기하지 마세요.</p></div>
+      <div className="cl-cta-capacity"><strong>기수별 선착순 30명</strong><span>한 분 한 분을 위한 밀착 학습관리</span></div>
+      {onConsultation ? <button type="button" className="cl-button" onClick={onConsultation}>개강일 및 등록 가능 여부 확인하기 →</button>
+        : <a className="cl-button cl-support-action" href="/consultation">개강일 및 등록 가능 여부 확인하기 →</a>}
+      <small>상담신청은 교육과정 등록과 별개입니다.</small>
+    </section>
+    <Dialog open={previewFile !== null} onOpenChange={open => { if (!open) setPreviewFile(null); }}>
+      <DialogContent className="cl-support-dialog cl-preview-dialog" style={{padding:0,maxWidth:700,width:"calc(100% - 20px)",maxHeight:"94dvh",overflow:"hidden",display:"flex",flexDirection:"column",gap:0,background:"#fff",color:"#10223e"}}>
+        <DialogHeader className="cl-support-dialog-header"><DialogTitle>관리 서비스 안내 화면</DialogTitle>
+          <DialogDescription>화면을 아래로 스크롤하여 자세한 내용을 확인하세요.</DialogDescription></DialogHeader>
+        <div className="cl-preview-scroll">{previewFile && <SupportPoster file={previewFile} eager />}</div>
+        <button className="cl-dialog-close" type="button" onClick={() => setPreviewFile(null)}>닫기 · 이전 화면으로</button>
+      </DialogContent>
+    </Dialog>
     <Dialog open={modal !== null} onOpenChange={open => { if (!open) closeModal(); }}>
       <DialogContent className="cl-support-dialog" style={{padding:0, maxWidth:560, width:"calc(100% - 20px)", maxHeight:"94dvh", overflow:"hidden", display:"flex", flexDirection:"column", gap:0, background:"#fff", color:"#10223e"}}>
         <DialogHeader className="cl-support-dialog-header"><DialogTitle>{modal ? modalTitles[modal] : ""}</DialogTitle>
           <DialogDescription>{modal === "institution" ? "국가평생교육진흥원 공식 조회 안내" : "닫기 버튼을 누르면 이전 안내 화면으로 돌아갑니다."}</DialogDescription></DialogHeader>
         {modal === "institution" ? <div className="cl-institution-content">
-          <strong>조회할 기관명</strong><input aria-label="조회할 기관명" value="올티칭" readOnly onFocus={e => e.currentTarget.select()} />
-          <div className="cl-support-reference"><strong>올티칭</strong><p>국가평생교육진흥원 교육훈련기관 목록에 표시된 기관명입니다. 다른 교육원을 안내받은 경우 해당 기관명과 실제 수강과목도 확인하세요.</p></div>
+          <label htmlFor="institution-query"><strong>조회할 교육원명</strong></label>
+          <input id="institution-query" value={institutionName} onChange={e => { setInstitutionName(e.target.value); setCopyNotice(""); }} placeholder="교육원명을 입력하세요" onFocus={e => e.currentTarget.select()} />
+          <div className="cl-institution-actions">
+            <button type="button" disabled={!institutionName.trim()} onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(institutionName.trim());
+                setCopyNotice("기관명을 복사했습니다. 공식 사이트 검색창에 붙여넣으세요.");
+              } catch {
+                setCopyNotice("자동 복사가 지원되지 않습니다. 입력한 기관명을 직접 복사해 주세요.");
+              }
+            }}>기관명 복사</button>
+            <button type="button" onClick={() => { setInstitutionName("올티칭"); setCopyNotice(""); }}>올티칭으로 초기화</button>
+          </div>
+          {copyNotice && <p role="status" className="cl-institution-feedback">{copyNotice}</p>}
+          <div className="cl-support-reference"><strong>공식 조회 방법</strong><p>올티칭이 기본으로 입력되어 있습니다. 다른 기관도 입력할 수 있으며, 아래 공식 홈페이지에서 해당 기관명을 검색하고 평가인정 여부와 수강과목을 확인해 주세요.</p></div>
           <a className="cl-button cl-support-action" href={cbSearch} target="_blank" rel="noopener noreferrer">공식 홈페이지 직접 확인하기 ↗</a>
-          <p>공식 조회 페이지 기관명에 ‘올티칭’을 입력해 검색하세요.</p>
+          <small>현재 창에서는 기관명을 준비하는 기능만 제공합니다. 실제 평가인정 조회는 공식 사이트에서 진행됩니다.</small>
         </div> : <>
           {notice && <p className="cl-dialog-notice">{notice}</p>}
           {busy && <p className="cl-dialog-status" role="status">체험 계정에 연결하고 있습니다...</p>}
@@ -296,11 +316,11 @@ export default function ConsultationPage({
   return <div className="cl-page" ref={root}>
     {!resultMode ? <>
       <section ref={hero} className="cl-hero cl-hero-integrated">
-        <h1 className="cl-sr-only">학습 부담은 줄이고, 자격증 취득은 안전하게!</h1>
-        <img className="cl-hero-img" src={supportImageRoot + "01-main.png"} width={1080} height={1350} alt="사회복지사 2급 취득과정. 학습 부담은 줄이고, 자격증 취득은 안전하게!" fetchPriority="high" />
-        <div className="cl-hero-action"><button type="button" className="cl-button" onClick={jump}>나에게 맞는 취득과정 상담받기 <span>→</span></button><small>개인별 학력과 이수내역에 맞춘 무료 상담</small></div>
+        <h1 className="cl-sr-only">사회복지사 2급, 비용은 합리적으로 관리는 세심하게</h1>
+        <img className="cl-hero-img" src={supportImageRoot + "01-main.png"} width={1080} height={1080} alt={supportPosters["01-main.png"].alt} fetchPriority="high" />
+        <div className="cl-hero-action"><button type="button" className="cl-button" onClick={jump}>개강일 및 등록 가능 여부 확인하기 <span>→</span></button><small>개인별 학력과 이수내역에 맞춘 무료 상담</small></div>
       </section>
-      <SupportServiceOverview />
+      <SupportServiceOverview onConsultation={jump} />
     </> : <>
     <section className="cl-section cl-dark">
       <div className="cl-heading" data-reveal><span className="cl-kicker">03 / 학사관리시스템 개발 배경</span><h2>그래서 관리 방식부터<br/><em>바꿨습니다.</em></h2><p>담당자의 안내에만 의존하지 않고, 학습자 스스로 자신의 취득과정이 올바르게 진행되는지 확인할 수 있도록 학사관리시스템을 개발했습니다.</p></div>
@@ -335,8 +355,8 @@ export default function ConsultationPage({
     <section className="cl-section"><div className="cl-heading" data-reveal><span className="cl-kicker">07 / 자주 묻는 질문</span><h2>궁금한 점이 있으신가요?</h2></div><div className="cl-faq">{[["직장이나 육아와 병행할 수 있나요?","개인 일정에 맞춰 학습과 실습 계획을 확인해 드립니다."],["기존에 들었던 과목이 있다면?","이수내역과 적용 기준을 확인해 남은 과목을 안내합니다."],["상담하면 반드시 등록해야 하나요?","아닙니다. 상담 신청은 교육과정 등록과 별개입니다."]].map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
     <section className="cl-section cl-dark cl-final"><div className="cl-heading" data-reveal><span className="cl-kicker">08 / 나에게 맞는 취득과정</span><h2>막막했던 자격증 준비,<br/><em>정확한 계획부터 시작하세요.</em></h2><p>내 학력에 필요한 과목, 실습 가능 시기, 자격증 신청 예상일까지 확인해 드립니다.</p></div></section>
     </>}
-    <section ref={form} className="cl-form"><ConsultationForm preStudyPlan={preStudyPlan} inlineMode={resultMode} /></section>
+    <section ref={form} id="consultation-form" className="cl-form"><ConsultationForm preStudyPlan={preStudyPlan} inlineMode={resultMode} /></section>
     {!resultMode && <footer className="cl-footer"><a href="/employment-center">사회복지 통합지원센터 바로가기 →</a></footer>}
-    {!resultMode && showFixed && <div className="cl-fixed"><button className="cl-button" onClick={jump}>무료 상담 신청하기 →</button></div>}
+    {!resultMode && showFixed && <div className="cl-fixed"><button className="cl-button" onClick={jump}>개강일 및 등록 가능 여부 확인 →</button></div>}
   </div>;
 }

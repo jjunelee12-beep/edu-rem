@@ -37,7 +37,7 @@ export default function SocialWorkerAcquisitionGuidePage() {
     <main className="welfare-acquisition-guide cl-page cl-guide-support" ref={guideRef}>
       <section id="guide-overview" className="slide cl-guide-intro">
         <h1 className="cl-sr-only">사회복지사 2급 취득 준비 가이드</h1>
-        <img className="cl-support-poster" src="/images/employment-center/consultation/01-main.png" width={1080} height={1350} alt="사회복지사 2급 취득과정, 학습 부담은 줄이고 자격증 취득은 안전하게" fetchPriority="high" />
+        <img className="cl-support-poster" src="/images/employment-center/consultation/01-main.png" width={1080} height={1080} alt="사회복지사 2급 취득과정, 비용은 합리적으로 관리는 세심하게" fetchPriority="high" />
       </section>
       <SupportServiceOverview />
       <footer className="cl-guide-end"><a href="/employment-center">사회복지 통합지원센터로 돌아가기 →</a></footer>

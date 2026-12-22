@@ -1,3 +1,4 @@
+import { ListPagination, useListPagination, useDebouncedListValue } from "@/components/ListPagination";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -68,11 +69,7 @@ const canOverrideRegisteredStatus = isHost;
   const [showAll, setShowAll] = useState(false);
 const [showRegistered, setShowRegistered] = useState(false);
 
-  const utils = trpc.useUtils();
-
-  const { data: list, isLoading } = trpc.consultation.list.useQuery(
-  canSelectDbScope ? { showAll } : {}
-);
+   const utils = trpc.useUtils();
 
   const { data: usersList } = trpc.users.list.useQuery(undefined, {
   enabled: isHost || isAdmin,
@@ -80,15 +77,15 @@ const [showRegistered, setShowRegistered] = useState(false);
 
   const createMut = trpc.consultation.create.useMutation({
     onSuccess: () => {
-      utils.consultation.list.invalidate();
+      Promise.all([utils.consultation.list.invalidate(), utils.consultation.listPage.invalidate()]);
       toast.success("상담 등록 완료");
     },
     onError: (e) => toast.error(e.message),
   });
 
-  const bulkCreateMut = trpc.consultation.bulkCreate.useMutation({
+   const bulkCreateMut = trpc.consultation.bulkCreate.useMutation({
     onSuccess: (data: any) => {
-      utils.consultation.list.invalidate();
+      Promise.all([utils.consultation.list.invalidate(), utils.consultation.listPage.invalidate()]);
       toast.success(`${data?.count ?? 0}건 일괄 등록 완료`);
       setBulkPasteText("");
       setBulkPreviewRows([]);
@@ -97,26 +94,26 @@ const [showRegistered, setShowRegistered] = useState(false);
     onError: (e) => toast.error(e.message),
   });
 
-  const importCsvMut = trpc.consultation.importCsv.useMutation({
+    const importCsvMut = trpc.consultation.importCsv.useMutation({
     onSuccess: (data: any) => {
-      utils.consultation.list.invalidate();
+      Promise.all([utils.consultation.list.invalidate(), utils.consultation.listPage.invalidate()]);
       toast.success(`${data?.count ?? 0}건 CSV 임포트 완료`);
     },
     onError: (e) => toast.error(e.message),
   });
 
-  const updateMut = trpc.consultation.update.useMutation({
+   const updateMut = trpc.consultation.update.useMutation({
     onSuccess: () => {
-      utils.consultation.list.invalidate();
-      utils.student.list.invalidate();
+      Promise.all([utils.consultation.list.invalidate(), utils.consultation.listPage.invalidate()]);
+      Promise.all([utils.student.list.invalidate(), utils.student.listPage.invalidate()]);
     },
     onError: (e) => toast.error(e.message),
   });
 
  const deleteMut = trpc.consultation.delete.useMutation({
   onSuccess: () => {
-    utils.consultation.list.invalidate();
-    utils.student.list.invalidate();
+    Promise.all([utils.consultation.list.invalidate(), utils.consultation.listPage.invalidate()]);
+    Promise.all([utils.student.list.invalidate(), utils.student.listPage.invalidate()]);
     toast.success("상담 및 연결된 학생/정산 데이터 삭제 완료");
   },
   onError: (e) => toast.error(e.message),
@@ -323,31 +320,20 @@ bulkCreateMut.mutate({
       notes: "",
       status: "상담중",
     });
-    setShowAdd(false);
+     setShowAdd(false);
   };
 
-  const filtered = (list || []).filter((item: any) => {
-    const matchesSearch = !search
-      ? true
-      : item.clientName?.toLowerCase?.().includes(search.toLowerCase()) ||
-        item.phone?.includes(search) ||
-        item.finalEducation?.toLowerCase?.().includes(search.toLowerCase()) ||
-        item.desiredCourse?.toLowerCase?.().includes(search.toLowerCase()) ||
-        item.channel?.toLowerCase?.().includes(search.toLowerCase()) ||
-        item.notes?.toLowerCase?.().includes(search.toLowerCase()) ||
-        item.status?.toLowerCase?.().includes(search.toLowerCase());
 
-    const assigneeName = getUserName(Number(item.assigneeId));
-    const matchesAssignee = !assigneeSearch
-      ? true
-      : assigneeName.toLowerCase().includes(assigneeSearch.toLowerCase());
-
-    const matchesRegistered = showRegistered
-  ? true
-  : String(item.status || "").trim() !== "등록";
-
-return matchesSearch && matchesAssignee && matchesRegistered;
-  });
+  const debouncedSearch = useDebouncedListValue(search);
+  const debouncedAssignee = useDebouncedListValue(assigneeSearch);
+  const pageFilters = {
+    showAll: canSelectDbScope && showAll, showRegistered, search: debouncedSearch,
+    assigneeFilterIds: debouncedAssignee ? (usersList ?? []).filter((u: any) => getUserName(Number(u.id)).toLowerCase().includes(debouncedAssignee.toLowerCase())).map((u: any) => Number(u.id)) : undefined,
+  };
+  const pager = useListPagination(JSON.stringify([user?.id, pageFilters]));
+  const pageQuery = trpc.consultation.listPage.useQuery({ ...pageFilters, page: pager.page, pageSize: pager.pageSize });
+  const { isLoading } = pageQuery;
+  const filtered = pageQuery.data?.rows ?? [];
 
   const handleCsvFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -401,9 +387,9 @@ importCsvMut.mutate({ csvText, hasHeader: csvHasHeader } as any);
   const reassignConsultationMut = trpc.consultation.reassign.useMutation({
     onSuccess: () => {
       toast.success("담당자 변경 완료");
-      utils.consultation.list.invalidate();
-      utils.student.list.invalidate();
-      utils.semester.listAll.invalidate();
+      Promise.all([utils.consultation.list.invalidate(), utils.consultation.listPage.invalidate()]);
+      Promise.all([utils.student.list.invalidate(), utils.student.listPage.invalidate()]);
+      Promise.all([utils.semester.listAll.invalidate(), utils.semester.listAllPage.invalidate(), utils.semester.approvalPage.invalidate()]);
     },
     onError: (e) => toast.error(e.message),
   });
@@ -851,7 +837,7 @@ importCsvMut.mutate({ csvText, hasHeader: csvHasHeader } as any);
                 <InlineRow
   key={item.id}
   item={item}
-  rowNum={idx + 1}
+  rowNum={(pager.page - 1) * pager.pageSize + idx + 1}
   canManageAll={canManageAll}
   isHost={isHost}
 currentUserId={Number(user?.id || 0)}
@@ -893,6 +879,7 @@ canOverrideRegisteredStatus={canOverrideRegisteredStatus}
           </table>
         </div>
       )}
+      <ListPagination {...pager} total={pageQuery.data?.total ?? 0} loading={pageQuery.isFetching} error={pageQuery.isError} />
     </div>
   );
 }

@@ -1,9 +1,10 @@
+import { ListPagination, useListPagination } from "@/components/ListPagination";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Check, X, ShieldAlert, Loader2, Paperclip, RotateCcw } from "lucide-react";
+import { Check, X, ShieldAlert, Paperclip, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 
@@ -54,28 +55,31 @@ const withOrgPath = (path: string) => {
     return cleanPath;
   }
 
-  return `/${organizationSlug}${cleanPath.startsWith("/") ? cleanPath : `/${cleanPath}`}`;
+   return `/${organizationSlug}${cleanPath.startsWith("/") ? cleanPath : `/${cleanPath}`}`;
 };
 
-const { data: semesters, isLoading: semestersLoading } =
-  trpc.semester.listAll.useQuery({});
-  const { data: allUsers } = trpc.users.list.useQuery();
 
-  const {
-    data: pendingRefunds,
-    isLoading: refundsLoading,
-  } = trpc.refund.listPending.useQuery(undefined, {
-    enabled:
-  user?.role === "admin" ||
-  user?.role === "host" ||
-  user?.role === "superhost",
-  });
+const enabled = user?.role === "admin" || user?.role === "host" || user?.role === "superhost";
+const scopeKey = JSON.stringify([organizationSlug, user?.id]);
+const pendingPager = useListPagination(scopeKey);
+const approvedPager = useListPagination(scopeKey);
+const rejectedPager = useListPagination(scopeKey);
+const refundPager = useListPagination(scopeKey);
+const pendingQuery = trpc.semester.approvalPage.useQuery({page:pendingPager.page,pageSize:pendingPager.pageSize,approvalStatus:"대기"}, {enabled});
+const approvedQuery = trpc.semester.approvalPage.useQuery({page:approvedPager.page,pageSize:approvedPager.pageSize,approvalStatus:"승인"}, {enabled});
+const rejectedQuery = trpc.semester.approvalPage.useQuery({page:rejectedPager.page,pageSize:rejectedPager.pageSize,approvalStatus:"불승인"}, {enabled});
+const refundQuery = trpc.refund.listPendingPage.useQuery({page:refundPager.page,pageSize:refundPager.pageSize}, {enabled: enabled && user?.role !== "superhost"});
+const { data: allUsers } = trpc.users.list.useQuery();
+const pendingRefunds = refundQuery.data?.rows ?? [];
+const pendingSemesters = pendingQuery.data?.rows ?? [];
+const approvedSemesters = approvedQuery.data?.rows ?? [];
+const rejectedSemesters = rejectedQuery.data?.rows ?? [];
 
   const approveSemesterMutation = trpc.semester.approve.useMutation({
   onSuccess: async () => {
     await Promise.all([
-      utils.semester.listAll.invalidate(),
-      utils.student.list.invalidate(),
+      Promise.all([utils.semester.listAll.invalidate(), utils.semester.listAllPage.invalidate(), utils.semester.approvalPage.invalidate(), utils.semester.listUnpaidForCurrentFilter.invalidate()]),
+      Promise.all([utils.student.list.invalidate(), utils.student.listPage.invalidate()]),
       utils.dashboard.stats.invalidate(),
       utils.dashboard.totalStats.invalidate(),
       utils.settlement.report.invalidate(),
@@ -86,14 +90,14 @@ const { data: semesters, isLoading: semestersLoading } =
   onError: (e) => toast.error(e.message),
 });
 
-  const approveRefundMutation = trpc.refund.approve.useMutation({
+   const approveRefundMutation = trpc.refund.approve.useMutation({
  onSuccess: async () => {
   await Promise.all([
-    utils.refund.listPending.invalidate(),
-    utils.student.list.invalidate(),
+    Promise.all([utils.refund.listPending.invalidate(), utils.refund.listPendingPage.invalidate()]),
+    Promise.all([utils.student.list.invalidate(), utils.student.listPage.invalidate()]),
     utils.dashboard.stats.invalidate(),
     utils.dashboard.totalStats.invalidate(),
-    utils.semester.listAll.invalidate(),
+    Promise.all([utils.semester.listAll.invalidate(), utils.semester.listAllPage.invalidate(), utils.semester.approvalPage.invalidate(), utils.semester.listUnpaidForCurrentFilter.invalidate()]),
     utils.settlement.report.invalidate(),
     utils.settlement.entries.invalidate(),
   ]);
@@ -105,11 +109,11 @@ const { data: semesters, isLoading: semestersLoading } =
   const rejectRefundMutation = trpc.refund.reject.useMutation({
   onSuccess: async () => {
   await Promise.all([
-    utils.refund.listPending.invalidate(),
-    utils.student.list.invalidate(),
+    Promise.all([utils.refund.listPending.invalidate(), utils.refund.listPendingPage.invalidate()]),
+    Promise.all([utils.student.list.invalidate(), utils.student.listPage.invalidate()]),
     utils.dashboard.stats.invalidate(),
     utils.dashboard.totalStats.invalidate(),
-    utils.semester.listAll.invalidate(),
+    Promise.all([utils.semester.listAll.invalidate(), utils.semester.listAllPage.invalidate(), utils.semester.approvalPage.invalidate(), utils.semester.listUnpaidForCurrentFilter.invalidate()]),
     utils.settlement.report.invalidate(),
     utils.settlement.entries.invalidate(),
   ]);
@@ -168,30 +172,6 @@ const handleRejectRefund = (r: any) => {
     );
   }
 
-  if (semestersLoading || refundsLoading) {
-    return (
-      <div className="flex justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  const semesterRows = (semesters || []).filter(
-  (sem: any) => !!sem.isCompleted && Number(sem.actualAmount || 0) > 0
-);
-
-const pendingSemesters = semesterRows.filter(
-  (sem: any) => (sem.approvalStatus || "요청전") === "대기"
-);
-
-const approvedSemesters = semesterRows.filter(
-  (sem: any) => sem.approvalStatus === "승인"
-);
-
-const rejectedSemesters = semesterRows.filter(
-  (sem: any) => sem.approvalStatus === "불승인"
-);
-
   return (
     <div className="space-y-6">
       <div>
@@ -206,9 +186,9 @@ const rejectedSemesters = semesterRows.filter(
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
             학기 승인 대기
-            {pendingSemesters.length > 0 && (
+            {(pendingQuery.data?.total ?? 0) > 0 && (
               <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
-                {pendingSemesters.length}건
+                {pendingQuery.data?.total ?? 0}건
               </Badge>
             )}
           </CardTitle>
@@ -298,6 +278,7 @@ const rejectedSemesters = semesterRows.filter(
               </tbody>
             </table>
           </div>
+          <ListPagination {...pendingPager} total={pendingQuery.data?.total ?? 0} loading={pendingQuery.isFetching} error={pendingQuery.isError} />
         </CardContent>
       </Card>
 
@@ -307,9 +288,9 @@ const rejectedSemesters = semesterRows.filter(
           <CardTitle className="text-base flex items-center gap-2">
             <RotateCcw className="h-4 w-4 text-red-500" />
             환불 승인 대기
-            {!!pendingRefunds?.length && (
+            {(refundQuery.data?.total ?? 0) > 0 && (
               <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
-                {pendingRefunds.length}건
+                {refundQuery.data?.total ?? 0}건
               </Badge>
             )}
           </CardTitle>
@@ -422,6 +403,7 @@ approveRefundMutation.mutate({ id: Number(r.id) })
               </tbody>
             </table>
           </div>
+          <ListPagination {...refundPager} total={refundQuery.data?.total ?? 0} loading={refundQuery.isFetching} error={refundQuery.isError} />
         </CardContent>
       </Card>
 
@@ -431,7 +413,7 @@ approveRefundMutation.mutate({ id: Number(r.id) })
     <CardTitle className="text-base flex items-center gap-2">
       학기 승인 완료
       <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
-        {approvedSemesters.length}건
+        {approvedQuery.data?.total ?? 0}건
       </Badge>
     </CardTitle>
   </CardHeader>
@@ -503,17 +485,18 @@ approveRefundMutation.mutate({ id: Number(r.id) })
         </tbody>
       </table>
     </div>
+          <ListPagination {...approvedPager} total={approvedQuery.data?.total ?? 0} loading={approvedQuery.isFetching} error={approvedQuery.isError} />
   </CardContent>
 </Card>
 
       {/* 학기 불승인 */}
-{rejectedSemesters.length > 0 && (
+{((rejectedQuery.data?.total ?? 0) > 0 || rejectedQuery.isError) && (
   <Card>
     <CardHeader className="pb-3">
       <CardTitle className="text-base flex items-center gap-2">
         학기 불승인
         <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
-          {rejectedSemesters.length}건
+          {rejectedQuery.data?.total ?? 0}건
         </Badge>
       </CardTitle>
     </CardHeader>
@@ -582,6 +565,7 @@ approveRefundMutation.mutate({ id: Number(r.id) })
           </tbody>
         </table>
       </div>
+          <ListPagination {...rejectedPager} total={rejectedQuery.data?.total ?? 0} loading={rejectedQuery.isFetching} error={rejectedQuery.isError} />
     </CardContent>
   </Card>
 )}

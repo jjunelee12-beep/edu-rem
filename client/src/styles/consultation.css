@@ -63,3 +63,46 @@
 .cl-support-dialog .cl-button{display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:12px;background:#075bd8;color:white;padding:14px;font-weight:800;min-height:48px;text-align:center}
 .cl-support-dialog :focus-visible,.cl-support-section :focus-visible{outline:3px solid #2979de;outline-offset:3px}
 @media(max-width:380px){.cl-page .cl-support-section{padding-inline:15px}.cl-comparison{padding:13px}}
+
+/* Customer-first redesign: retain original form, result mode and scroll reveal. */
+.cl-support-poster{display:block;width:100%;height:auto;aspect-ratio:auto;object-fit:contain}
+.cl-page .cl-support-section{padding:clamp(28px,5vw,42px) clamp(14px,4vw,28px);border-top:1px solid #dce5ef}
+.cl-page .cl-poster-section{padding-top:clamp(14px,3vw,22px);padding-bottom:clamp(21px,4vw,30px)}
+.cl-page .cl-poster-section .cl-support-poster{margin:0 auto;max-width:560px;border-radius:14px}
+.cl-page .cl-hero-integrated .cl-hero-img{max-width:600px;margin:0 auto}
+.cl-compact-info,.cl-support-center{max-width:540px;margin:16px auto 0;text-align:center}
+.cl-compact-info>p,.cl-support-center{font-size:15px;line-height:1.65;color:#43566d}
+.cl-page .cl-support-section .cl-heading{margin-bottom:18px}
+.cl-page .cl-support-section .cl-heading h2{font-size:clamp(25px,6vw,36px);line-height:1.33}
+.cl-customer-concerns,.cl-service-summary{display:grid;gap:12px;max-width:560px;margin:auto}
+.cl-customer-card,.cl-service-feature,.cl-service-summary article{background:#fff;border:1px solid #dce5f2;border-radius:16px;padding:17px 18px;text-align:left}
+.cl-customer-card h3,.cl-service-feature h3,.cl-service-summary h3{font-size:18px;font-weight:800;color:#163d71;line-height:1.4;margin:0 0 8px}
+.cl-customer-card p,.cl-service-feature p,.cl-service-summary p{font-size:15px;color:#43566d;line-height:1.65;margin:0 0 12px}
+.cl-preview-link{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:10px 0;color:#075bd8;font-size:14px;font-weight:750;border:0;border-top:1px solid #e4edf7;background:none;cursor:pointer;width:100%}
+.cl-preview-link span{font-size:19px}
+.cl-service-feature{max-width:560px;margin:0 auto 15px}
+.cl-preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
+.cl-preview-tile{border:1px solid #d5e3f4;border-radius:11px;overflow:hidden;width:100%;min-width:0;padding:0;background:#edf5ff;color:#1757ae;cursor:pointer;text-align:center}
+.cl-page .cl-preview-tile .cl-support-poster{margin:0;width:100%;height:clamp(126px,30vw,178px);object-fit:cover;object-position:top;border:0;border-radius:0}
+.cl-preview-tile span{display:block;padding:10px 5px;background:#fff;font-size:clamp(11px,3vw,14px);font-weight:750;line-height:1.4}
+.cl-service-summary article .cl-support-action{margin-top:6px}
+.cl-trial-note{max-width:560px;margin:16px auto 0;text-align:center}
+.cl-trial-note a{font-size:16px;color:#075bd8;font-weight:800;text-decoration:none}
+.cl-preview-scroll{overflow:auto;min-height:0;overscroll-behavior:contain;background:#edf4ff;padding:0 8px 8px}
+.cl-preview-scroll .cl-support-poster{display:block;width:100%;height:auto;border-radius:8px;margin:0}
+.cl-preview-dialog .cl-dialog-close{flex-shrink:0}
+.cl-registration-cta{background:#123d7d!important;color:#fff!important;text-align:center}
+.cl-registration-cta .cl-heading h2,.cl-registration-cta .cl-heading p{color:#fff!important}
+.cl-registration-cta .cl-heading em{color:#cbe1ff!important}
+.cl-cta-capacity{padding:16px;border:1px solid #ffffff55;background:#ffffff10;border-radius:14px;margin:0 auto 18px;max-width:440px}
+.cl-cta-capacity strong{display:block;font-size:25px;font-weight:850;color:#fff}
+.cl-cta-capacity span{display:block;color:#dceaff;font-size:14px;margin-top:5px}
+.cl-registration-cta .cl-button{background:#fff;color:#123d7d!important;box-shadow:none}
+.cl-registration-cta>small{display:block;color:#dceaff;margin-top:12px;font-size:12px}
+.cl-institution-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cl-institution-actions button{flex:1;padding:10px;border:1px solid #d1e0f1;border-radius:9px;font-size:14px;color:#175cba;font-weight:750;background:#f1f7ff;cursor:pointer}
+.cl-institution-actions button:disabled{opacity:.5;cursor:not-allowed}
+.cl-institution-feedback{font-size:13px;color:#175cba;font-weight:650}
+.cl-institution-content>small{display:block;margin-top:12px;font-size:12px;color:#52647d}
+.cl-form{scroll-margin-top:12px}
+.cl-motion [data-reveal]:focus-within{opacity:1;transform:none}
