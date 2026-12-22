@@ -67,9 +67,8 @@ export function BrandConsultationHero({ onConsultation }: { onConsultation?: () 
     <div className="cl-brand-masthead"><strong>사회복지 통합지원센터</strong><span>사회복지사 2급</span></div>
     <div className="cl-brand-hero-grid">
       <div className="cl-brand-hero-content">
-        <p className="cl-brand-eyebrow">내일을 준비하는 사회복지사 2급</p>
-        <h1>학습 부담은 줄이고,<br/><em>자격증 취득은<br/>안전하게 준비하세요.</em></h1>
-        <p className="cl-brand-lead">일과 육아로 바쁜 일상 속에서도.<br/>첫 수업부터 실습, 자격증 신청까지<br/>학습담당자와 함께 준비하세요.</p>
+        <h1>학습 부담은 줄이고,<br/><em>자격증은 안전하게.</em></h1>
+        <p className="cl-brand-lead">일과 육아를 병행하느라 걱정되시나요?<br/>회원님은 수업에 집중하세요. 학습 일정부터 실습, 행정절차, 자격증 신청까지 담당자가 함께 관리합니다.</p>
         <div className="cl-brand-cap-line"><b>기수별 선착순 30명</b><span>개인별 밀착 학습관리</span></div>
         {onConsultation
           ? <button className="cl-brand-primary" type="button" onClick={onConsultation}>나에게 맞는 취득과정 확인하기 <span>→</span></button>
@@ -78,19 +77,17 @@ export function BrandConsultationHero({ onConsultation }: { onConsultation?: () 
       </div>
       <div className="cl-brand-hero-photo">
         <img src={brandImageRoot + "study.png"} alt="아이와 함께 집에서 공부하는 성인 학습자 이미지" fetchPriority="high" width={1672} height={941}/>
-        <div className="cl-brand-photo-caption"><span>처음 시작하는 순간부터</span><strong>혼자가 아닌, 함께.</strong></div>
       </div>
     </div>
-    <div className="cl-brand-hero-footer"><span>학습 일정 관리</span><span>현장실습 배정 지원</span><span>행정절차 안내</span></div>
   </header>;
 }
 
 const brandConcerns = [
-  { question: "오랜만에 공부하는데, 잘할 수 있을까요?", answer: "처음 시작하시는 분도 수업 방법부터 차근차근 안내받으실 수 있습니다.", benefit: "수업 방법부터 일정 알림까지", file: "05-learning.png", photo: "study.png" },
-  { question: "일과 육아를 하면서 수업을 놓치면 어떡하죠?", answer: "학기별 일정과 수업 진행 상황을 확인하고 주요 일정을 놓치지 않도록 지원합니다.", benefit: "내 일상에 맞춘 학습관리", file: "07-academic-system.png", photo: "study.png" },
-  { question: "실습기관과 세미나를 직접 찾아야 하나요?", answer: "거주지와 희망 일정을 고려해 현장실습 과목 운영 교육원과 기관 배정을 지원합니다. 실제 배정은 모집 및 일정에 따라 달라질 수 있습니다.", benefit: "혼자 알아보는 실습 부담 줄이기", file: "06-practice.png", photo: "people.png" },
-  { question: "과목이나 행정절차를 놓치면 어떡하죠?", answer: "학습설계의 누락·중복을 점검하고 학습자등록부터 자격증 신청까지 필요한 일정을 안내합니다.", benefit: "시작부터 마지막 신청까지", file: "09-administration.png", photo: "people.png" },
-  { question: "자격증을 따고 나면 어디에서 일할 수 있을까요?", answer: "사회복지시설 및 공공기관의 지역별 채용정보를 확인할 수 있습니다. 채용정보 제공이며 취업을 보장하지 않습니다.", benefit: "취득 이후에도 필요한 정보", file: "11-employment.png", photo: "future.png" },
+  { question: "오랜만에 공부하는데, 잘할 수 있을까요?", answer: "컴퓨터나 온라인 수업이 익숙하지 않으셔도 처음 수업을 듣는 방법부터 담당자가 안내해 드립니다.", benefit: "수업 방법부터 일정 알림까지", file: "05-learning.png" },
+  { question: "일과 육아를 하면서 수업을 놓치면 어떡하죠?", answer: "일과 육아에 집중하면서도 중요한 수업 일정을 놓치지 않도록 학기별 일정과 주요 알림을 안내합니다.", benefit: "내 일상에 맞춘 학습관리", file: "07-academic-system.png" },
+  { question: "실습기관과 세미나를 직접 찾아야 하나요?", answer: "실습배정지원센터에서 거주지와 희망 일정에 맞는 세미나 운영 교육원과 실습기관을 함께 알아봐 드립니다. 실제 배정은 모집 및 일정에 따라 달라질 수 있습니다.", benefit: "혼자 알아보는 실습 부담 줄이기", file: "06-practice.png" },
+  { question: "과목이나 행정절차를 놓치면 어떡하죠?", answer: "필요한 과목을 빠뜨리거나 신청 시기를 놓치지 않도록 학습설계를 점검하고 개인별 행정절차를 안내합니다.", benefit: "시작부터 마지막 신청까지", file: "09-administration.png" },
+  { question: "자격증을 따고 나면 어디에서 일할 수 있을까요?", answer: "사회복지시설 및 공공기관의 지역별 채용정보를 확인할 수 있습니다. 채용정보 제공이며 취업을 보장하지 않습니다.", benefit: "취득 이후에도 필요한 정보", file: "11-employment.png" },
 ] as const;
 
 const brandSystems = [
@@ -118,13 +115,13 @@ function BrandSlides({ kind, onPreview, onOpen }: { kind: "concerns" | "systems"
     onTouchStart={e => { startX.current = e.touches[0].clientX; startY.current = e.touches[0].clientY; }}
     onTouchEnd={e => { if (startX.current === null || startY.current === null) return; const x = e.changedTouches[0].clientX - startX.current; const y = e.changedTouches[0].clientY - startY.current; if (Math.abs(x)>55 && Math.abs(x)>Math.abs(y)*1.5) change(x<0?1:-1); startX.current=null;startY.current=null; }}>
     {isConcern ? <div className="cl-brand-slide cl-brand-concern-slide" key={"c"+index}>
-      <div className={"cl-brand-slide-photo " + (concern.photo === "people.png" ? "cl-brand-people" : "")}>
-        {concern.photo !== "people.png" && <img src={brandImageRoot+concern.photo} alt="" loading="lazy"/>}
+      <div className="cl-brand-question">
+        <span className="cl-brand-slide-label">회원님의 고민</span>
+        <h3>{concern.question}</h3>
       </div>
       <div className="cl-brand-slide-content">
-        <span className="cl-brand-slide-label">회원님이 고민하시는 부분</span>
-        <h3>“{concern.question}”</h3>
-        <strong className="cl-brand-answer">{concern.benefit}</strong><p>{concern.answer}</p>
+        <span className="cl-brand-slide-label">지원 방법</span>
+        <h3 className="cl-brand-answer">{concern.benefit}</h3><p>{concern.answer}</p>
         <button className="cl-brand-text-button" type="button" onClick={()=>onPreview(concern.file)}>관련 지원 화면 확인 <span>↗</span></button>
       </div>
     </div> : <div className="cl-brand-slide cl-brand-system-slide" key={"s"+index}>
@@ -132,7 +129,6 @@ function BrandSlides({ kind, onPreview, onOpen }: { kind: "concerns" | "systems"
         <button className="cl-brand-primary" type="button" onClick={()=>onOpen(system.modal)}>직접 체험하기 <span>→</span></button>
       </div>
       <button className="cl-brand-device" type="button" onClick={()=>onPreview(system.file)} aria-label={system.label+" 안내 화면 확대"}>
-        <div className="cl-brand-device-top"><i/><span>사회복지 통합지원센터</span></div>
         <SupportPoster file={system.file}/><span className="cl-brand-device-caption">안내 화면 크게 보기 ↗</span>
       </button>
     </div>}
@@ -234,11 +230,11 @@ export function SupportServiceOverview({ onConsultation }: { onConsultation?: ()
   return <>
     <div className="cl-brand-story">
       <section className="cl-brand-section cl-brand-empathy slide" data-reveal>
-        <div className="cl-brand-heading"><span className="cl-brand-eyebrow">새로운 도전의 시작</span><h2>혹시 이런 고민,<br/><em>하고 계시나요?</em></h2><p>회원님께서 걱정하시는 부분부터 해결할 방법을 함께 찾아드립니다.</p></div>
+        <div className="cl-brand-heading"><h2>사회복지사 2급 준비,<br/><em>어떤 부분이 걱정되세요?</em></h2><p>처음 시작하는 분들이 가장 궁금해하는 부분과 지원 방법을 확인해 보세요.</p></div>
         <BrandSlides kind="concerns" onPreview={setPreviewFile} onOpen={kind=>void openModal(kind)}/>
       </section>
       <section className="cl-brand-section cl-brand-journey slide" data-reveal>
-        <div className="cl-brand-heading"><h2>처음부터 끝까지,<br/>혼자 하는 과정이 아닙니다.</h2><p>이론수업부터 자격증 신청, 취득 이후 필요한 일자리 정보까지.</p></div>
+        <div className="cl-brand-heading"><h2>수업부터 자격증 신청까지<br/>전 과정을 함께 관리합니다.</h2><p>취득 이후에도 필요한 사회복지 분야 일자리 정보를 제공합니다.</p></div>
         <div className="cl-brand-path">
           {[
             ["이론수업", "수업 방법 · 주요 일정 알림"],
@@ -252,34 +248,37 @@ export function SupportServiceOverview({ onConsultation }: { onConsultation?: ()
       </section>
       <section className="cl-brand-section cl-brand-standard slide" data-reveal>
         <div className="cl-brand-split">
-          <div><span className="cl-brand-eyebrow">교육원 선택의 기준</span><h2>취득 기준은 같지만,<br/><em>관리의 차이는 있습니다.</em></h2><p>국가평생교육진흥원 학점은행제와 한국사회복지사협회 자격관리 기준에 맞춰 준비합니다. 학력과 이수내역, 학습관리 방식에 따라 실제 일정과 부담은 달라질 수 있습니다.</p><button type="button" className="cl-brand-primary" onClick={()=>void openModal("certificate")}>자격증 신청 예상일 확인하기 <span>→</span></button><small>정상 이수 및 행정절차 완료를 전제로 한 예상 일정입니다.</small></div>
-          <div className="cl-brand-standard-photo"><img src={brandImageRoot+"future.png"} alt="사회복지 분야의 활동을 이해하기 위한 이미지" loading="lazy" width={1672} height={941}/></div>
+          <div><h2>취득 기준은 같지만,<br/><em>관리의 차이는 있습니다.</em></h2><p>국가평생교육진흥원 학점은행제와 한국사회복지사협회 자격관리 기준에 맞춰 준비합니다. 학력과 이수내역, 학습관리 방식에 따라 실제 일정과 부담은 달라질 수 있습니다.</p><button type="button" className="cl-brand-primary" onClick={()=>void openModal("certificate")}>자격증 신청 예상일 확인하기 <span>→</span></button><small>정상 이수 및 행정절차 완료를 전제로 한 예상 일정입니다.</small></div>
+          <div className="cl-brand-standard-summary">
+            <div><strong>공통 취득 기준</strong><p>학력 요건 · 지정 교과목 · 현장실습</p></div>
+            <div><strong>등록 전 확인할 관리 범위</strong><p>개인별 설계 검토 · 수업 일정 · 실습 배정 지원 · 행정절차 안내</p></div>
+          </div>
         </div>
       </section>
       <section className="cl-brand-section cl-brand-demo slide" data-reveal>
-        <div className="cl-brand-heading"><span className="cl-brand-eyebrow">실제 운영 중인 관리 서비스</span><h2>얼마나 잘 관리하는지,<br/><em>시작하기 전에 보여드립니다.</em></h2><p>회원님의 취득과정이 어떻게 진행되는지 직접 살펴보세요.</p></div>
+        <div className="cl-brand-heading"><h2>시작하기 전에<br/><em>관리 방법을 직접 확인하세요.</em></h2><p>실제 운영 중인 시스템을 통해 등록 후 받을 수 있는 지원을 살펴보세요.</p></div>
         <BrandSlides kind="systems" onPreview={setPreviewFile} onOpen={kind=>void openModal(kind)}/>
         <div className="cl-brand-trial"><div><strong>등록 전 24시간 체험</strong><p>최초 체험 시작 시점부터 24시간 동안 조회용 테스트 계정으로 직접 확인할 수 있습니다.</p><a href="tel:01093117148">체험 문의 010-9311-7148</a></div><button className="cl-brand-secondary" type="button" onClick={()=>void openModal("portal")}>학사관리시스템 체험 →</button></div>
       </section>
       <section className="cl-brand-section cl-brand-cohort slide" data-reveal>
         <div className="cl-brand-split">
-          <div className="cl-brand-cohort-photo cl-brand-people" role="img" aria-label="학습상담을 받는 성인 학습자 이미지" />
-          <div><span className="cl-brand-eyebrow">한 분 한 분을 위한 관리</span><h2>많은 모집보다,<br/>제대로 된 관리에<br/><em>집중합니다.</em></h2><div className="cl-brand-seat"><b>30<span>명</span></b><div>기수별 선착순<br/>밀착 학습관리</div></div><p>등록 이후에도 취득과정을 세심하게 관리하기 위해 기수별 정원을 운영합니다. 정원 마감 시 다음 개강반으로 안내합니다.</p></div>
+          <div className="cl-brand-seat"><div>기수별 선착순</div><b>30<span>명</span></b></div>
+          <div><h2>한 분 한 분,<br/><em>끝까지 관리하기 위해.</em></h2><p>등록만 받고 끝나는 것이 아니라 수업부터 실습, 행정절차까지 세심하게 안내할 수 있도록 기수별 모집 인원을 제한합니다.</p><small>정원 마감 시 다음 개강반으로 안내합니다.</small></div>
         </div>
       </section>
       <section className="cl-brand-section cl-brand-safe slide" data-reveal>
-        <div className="cl-brand-heading"><span className="cl-brand-eyebrow">투명하고 안전한 등록</span><h2>직접 확인하고,<br/><em>공식 홈페이지에서 결제하세요.</em></h2></div>
+        <div className="cl-brand-heading"><h2>직접 확인하고,<br/><em>공식 홈페이지에서 결제하세요.</em></h2></div>
         <div className="cl-brand-safe-grid">
-          <article><span>01</span><h3>평가인정 교육원 확인</h3><p>안내받은 교육원의 평가인정 여부를 공식 사이트에서 직접 확인하세요.</p><button type="button" className="cl-brand-secondary" onClick={()=>void openModal("institution")}>평가인정 교육원 확인하기 ↗</button></article>
-          <article><span>02</span><h3>공식 홈페이지 직접 결제</h3><p>교육원의 수강과목 및 결제금액을 확인하고 교육원 공식 홈페이지에서 직접 결제하세요.</p><a className="cl-brand-text-button" href="https://www.cb.or.kr/" target="_blank" rel="noopener noreferrer">국가평생교육진흥원 학점은행제 ↗</a><a className="cl-brand-text-button" href="https://www.welfare.net/lic" target="_blank" rel="noopener noreferrer">한국사회복지사협회 자격관리센터 ↗</a></article>
+          <article><h3>평가인정 교육원 확인</h3><p>안내받은 교육원의 평가인정 여부를 공식 사이트에서 직접 확인하세요.</p><button type="button" className="cl-brand-secondary" onClick={()=>void openModal("institution")}>평가인정 교육원 확인하기 ↗</button></article>
+          <article><h3>공식 홈페이지 직접 결제</h3><p>교육원의 수강과목 및 결제금액을 확인하고 교육원 공식 홈페이지에서 직접 결제하세요.</p><a className="cl-brand-text-button" href="https://www.cb.or.kr/" target="_blank" rel="noopener noreferrer">국가평생교육진흥원 학점은행제 ↗</a><a className="cl-brand-text-button" href="https://www.welfare.net/lic" target="_blank" rel="noopener noreferrer">한국사회복지사협회 자격관리센터 ↗</a></article>
         </div>
       </section>
       <section className="cl-brand-section cl-brand-compare slide" data-reveal>
-        <div className="cl-brand-heading"><h2>시작하기 전,<br/><em>관리 범위까지 비교해 보세요.</em></h2><p>어느 교육원에서 시작하시든 꼭 확인해 보시면 좋은 항목입니다.</p></div>
+        <div className="cl-brand-heading"><h2>교육원을 선택하기 전,<br/><em>어디까지 관리받는지 확인하세요.</em></h2><p>다른 교육원과 비교 중이라면 다음 항목을 직접 확인해 보세요.</p></div>
         <SupportComparison />
       </section>
       <section className="cl-brand-section cl-brand-final slide" data-reveal>
-        <h2>고민하셨던 새로운 시작,<br/>이제 함께 준비해 보세요.</h2><p>회원님의 학력과 상황에 맞는 취득과정부터 확인해 드립니다.</p>
+        <h2>내 상황에 맞는<br/>취득 계획부터 확인하세요.</h2><p>남은 과목, 실습 일정, 자격증 신청 예상일까지 학습담당자가 안내해 드립니다.</p>
         {onConsultation ? <button className="cl-brand-primary" type="button" onClick={onConsultation}>무료 상담 신청하기 <span>→</span></button> : <a className="cl-brand-primary" href="/consultation">무료 상담 신청하기 <span>→</span></a>}
         <small>상담 신청은 교육과정 등록과 별개입니다.</small>
       </section>
