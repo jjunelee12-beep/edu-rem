@@ -34,12 +34,13 @@ export default function SocialWorkerAcquisitionGuidePage() {
   }, []);
 
   return (
-    <main className="welfare-acquisition-guide cl-page cl-guide-support cl-brand-page" ref={guideRef}>
+    <main className="welfare-acquisition-guide cl-page cl-guide-support cl-brand-page cl-campaign-guide" ref={guideRef}>
       <section id="guide-overview" className="slide cl-guide-intro">
         <BrandConsultationHero />
       </section>
       <SupportServiceOverview />
       <footer className="cl-guide-end"><a href="/employment-center">사회복지 통합지원센터로 돌아가기 →</a></footer>
+      <div className="cl-fixed cl-campaign-guide-fixed"><a href="/consultation" className="cl-button">상담 신청하기 →</a></div>
     </main>
   );
 }

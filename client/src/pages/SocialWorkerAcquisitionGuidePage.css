@@ -405,3 +405,24 @@
 .welfare-acquisition-guide.cl-guide-support.cl-brand-page .cl-brand-standard,
 .welfare-acquisition-guide.cl-guide-support.cl-brand-page .cl-brand-cohort,
 .welfare-acquisition-guide.cl-guide-support.cl-brand-page .cl-brand-compare{background:#f1f5f9}
+
+/* Use the same full-bleed campaign art direction as /consultation.
+   The inner campaign sections already constrain their own content widths. */
+.welfare-acquisition-guide.cl-guide-support.cl-brand-page.cl-campaign-guide {
+  width:100%;max-width:none;margin:0;padding:0 0 calc(82px + env(safe-area-inset-bottom,0px));
+  background:#fff;overflow:clip;box-shadow:none;
+}
+.welfare-acquisition-guide.cl-campaign-guide .cl-guide-intro,
+.welfare-acquisition-guide.cl-campaign-guide .cl-next-story .slide {
+  margin:0;max-width:none;border:0;border-radius:0;box-shadow:none;min-height:0;
+}
+.welfare-acquisition-guide.cl-campaign-guide .cl-guide-intro {padding:0}
+.welfare-acquisition-guide.cl-campaign-guide .cl-guide-end {padding:28px 20px;text-align:center;font-size:15px}
+.welfare-acquisition-guide.cl-campaign-guide .cl-campaign-guide-fixed {width:100%;max-width:none}
+.welfare-acquisition-guide.cl-campaign-guide .cl-campaign-guide-fixed .cl-button {background:#0964df;color:#fff;text-decoration:none;max-width:520px}
+.welfare-acquisition-guide.cl-campaign-guide.guide-motion .cl-next-story .slide:not(.guide-visible):not(:focus-within) {
+  opacity:.86;transform:translateY(12px);
+}
+@media(prefers-reduced-motion:reduce) {
+ .welfare-acquisition-guide.cl-campaign-guide .slide {opacity:1!important;transform:none!important}
+}
