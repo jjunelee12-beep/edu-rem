@@ -160,7 +160,41 @@ const innovationFaq: ReadonlyArray<{
   { question: "취득 후 어디에서 일할 수 있을까요?", answer: "고용24 연동 지역별 사회복지시설 및 공공기관 채용정보를 직접 확인할 수 있습니다.", action: "채용정보 확인", modal: "jobs" },
 ];
 
+// Native horizontal scroll-snap: every slide remains mounted.
+function useCampaignSlides(count: number) {
+  const [active, setActive] = useState(0);
+  const viewport = useRef<HTMLDivElement>(null);
+  const select = (index: number) => {
+    const track = viewport.current;
+    const next = Math.max(0, Math.min(count - 1, index));
+    const card = track?.children.item(next);
+    if (!track || !card) return;
+    const left = track.scrollLeft + card.getBoundingClientRect().left - track.getBoundingClientRect().left;
+    track.scrollTo({ left, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+  const sync = () => {
+    const track = viewport.current;
+    if (!track) return;
+    let nearest = 0, distance = Infinity;
+    const origin = track.getBoundingClientRect().left;
+    Array.from(track.children).forEach((card, index) => {
+      const delta = Math.abs(card.getBoundingClientRect().left - origin);
+      if (delta < distance) { nearest = index; distance = delta; }
+    });
+    setActive(nearest);
+  };
+  const go = (step: number) => select(active + step);
+  return { active, viewport, select, sync, go };
+}
+
+const heroScenes: ReadonlyArray<{ photo: CampaignPhoto; file: ScreenFile; title: string; desc: string; icon: string }> = [
+  { photo: "hero", file: "screens/semester.webp", title: "학습부담 감소", desc: "개인별 수업 일정 안내", icon: "▤" },
+  { photo: "online", file: "screens/safety.webp", title: "취득 과정 점검", desc: "학습설계 안전검사", icon: "✓" },
+  { photo: "practice", file: "screens/practice-map.webp", title: "실습기관 안내", desc: "거주지와 일정 고려", icon: "⌖" },
+];
+
 export function BrandConsultationHero({ onConsultation }: { onConsultation?: () => void }) {
+  const slides = useCampaignSlides(heroScenes.length);
   const consult = onConsultation
     ? <button className="cl-next-button cl-campaign-cta" type="button" onClick={onConsultation}>내 취득 과정 상담하기 <span aria-hidden="true">→</span></button>
     : <a className="cl-next-button cl-campaign-cta" href="/consultation">내 취득 과정 상담하기 <span aria-hidden="true">→</span></a>;
@@ -176,14 +210,30 @@ export function BrandConsultationHero({ onConsultation }: { onConsultation?: () 
         <p className="cl-next-lead">사회복지사 2급, 시작부터 자격증 신청까지.<br/>내 모든 과정을 한눈에 확인하는 학습관리.</p>
         <p className="cl-next-note">개인별 학력 및 이수내역에 따른 취득 과정 설계</p>
       </div>
-      <div className="cl-campaign-hero-visual">
-        <CampaignPhoto photo="hero" alt="스마트폰으로 자신의 학습 일정을 확인하는 중장년 학습자 연출 이미지" eager />
-        <div className="cl-campaign-hero-device"><img src={supportImageRoot + "screens/semester.webp"} alt="학기별 진행현황 실제 서비스 화면 예시" loading="eager" decoding="async" onError={e => { e.currentTarget.parentElement?.setAttribute("hidden", ""); }} /></div>
+      <div className="cl-campaign-hero-slider" role="region" aria-roledescription="슬라이더" aria-label="학습관리 주요 특징">
+        <div className="cl-campaign-hero-track cl-campaign-snap" ref={slides.viewport} onScroll={slides.sync} tabIndex={0}
+          onKeyDown={e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); slides.go(e.key === "ArrowLeft" ? -1 : 1); } }}>
+          {heroScenes.map((scene, index) => <div className="cl-campaign-hero-visual" key={scene.photo} aria-label={scene.title}>
+            <CampaignPhoto photo={scene.photo} alt={scene.title + " 관련 중장년 학습자 연출 이미지"} eager={index === 0} />
+            <div className="cl-campaign-hero-device"><PreviewImage file={scene.file} eager={index === 0}/></div>
+            <div className="cl-campaign-hero-caption">{scene.title}<small>{scene.desc}</small></div>
+          </div>)}
+        </div>
+        <div className="cl-campaign-hero-controls">
+          <button type="button" onClick={() => slides.go(-1)} disabled={slides.active === 0} aria-label="이전 사진">← 이전</button>
+          <span aria-live="polite">{slides.active+1} / {heroScenes.length}</span>
+          <div className="cl-campaign-dots" aria-label="사진 선택">
+            {heroScenes.map((scene,index) => <button type="button" key={scene.photo} onClick={() => slides.select(index)} aria-label={scene.title} aria-current={slides.active === index ? "true" : undefined}><span/></button>)}
+          </div>
+          <button type="button" onClick={() => slides.go(1)} disabled={slides.active === heroScenes.length-1} aria-label="다음 사진">다음 →</button>
+        </div>
       </div>
     </div>
     <div className="cl-campaign-benefits" aria-label="통합 학습관리의 주요 특징">
-      {[["▤","학습부담 감소","개인별 수업 일정 안내"],["✓","취득 과정 점검","학습설계 안전검사"],["⌖","실습기관 안내","거주지와 일정 고려"]].map(([icon,title,desc])=>
-        <div key={title}><span aria-hidden="true">{icon}</span><strong>{title}</strong><small>{desc}</small></div>
+      {heroScenes.map((scene,index)=>
+        <button type="button" key={scene.title} aria-pressed={slides.active === index} onClick={() => slides.select(index)}>
+          <span aria-hidden="true">{scene.icon}</span><strong>{scene.title}</strong><small>{scene.desc}</small>
+        </button>
       )}
     </div>
     <figure className="cl-next-film">
@@ -202,33 +252,20 @@ function InnovationCarousel({ onOpen, onPreview }: {
   onOpen: (kind: SupportModal) => void;
   onPreview: (file: PreviewFile) => void;
 }) {
-  const [active, setActive] = useState(0);
-  const touch = useRef<{ x: number; y: number } | null>(null);
-  const slideRef = useRef<HTMLDivElement>(null);
   const count = innovationChanges.length;
-  const item = innovationChanges[active]!;
-  const go = (step: number) => setActive(current => (current + step + count) % count);
-  const select = (index: number, scrollToSlide = false) => {
-    setActive(index);
-    if (scrollToSlide && slideRef.current && slideRef.current.getBoundingClientRect().top < 0) {
-      slideRef.current.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    }
-  };
-  return <div className="cl-campaign-carousel" role="region" aria-roledescription="슬라이더" aria-label="학습관리 다섯 가지 변화"
-    onKeyDown={e => {
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); go(e.key === "ArrowLeft" ? -1 : 1); }
-    }}>
-    <div ref={slideRef} className="cl-campaign-slide-wrap"
-      onTouchStart={e => { const first = e.touches.item(0); touch.current = e.touches.length === 1 && first ? { x: first.clientX, y: first.clientY } : null; }}
-      onTouchCancel={() => { touch.current = null; }}
-      onTouchEnd={e => {
-        const start = touch.current; touch.current = null;
-        if (!start || !e.changedTouches.length) return;
-        const end = e.changedTouches.item(0); if (!end) return;
-        const dx = end.clientX - start.x, dy = end.clientY - start.y;
-        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
-      }}>
-      <article className="cl-campaign-slide" key={item.title} aria-label={`${active+1}/${count} ${item.title}`}>
+  const { active, viewport, select, sync, go } = useCampaignSlides(count);
+  return <div className="cl-campaign-carousel" role="region" aria-roledescription="슬라이더" aria-label="학습관리 다섯 가지 변화">
+    <div className="cl-campaign-slider-bar">
+      <span>좌우로 넘겨서 확인하세요</span>
+      <div className="cl-campaign-slider-arrows">
+        <button type="button" onClick={() => go(-1)} disabled={active === 0} aria-label="이전 기능">←</button>
+        <strong aria-live="polite">{active+1} / {count}</strong>
+        <button type="button" onClick={() => go(1)} disabled={active === count-1} aria-label="다음 기능">→</button>
+      </div>
+    </div>
+    <div ref={viewport} className="cl-campaign-slide-wrap cl-campaign-snap" onScroll={sync} tabIndex={0}
+      onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); go(e.key === "ArrowLeft" ? -1 : 1); } }}>
+      {innovationChanges.map((item,index) => <article className="cl-campaign-slide" key={item.title} aria-label={`${index+1}/${count} ${item.title}`}>
         <div className="cl-campaign-slide-title">
           <h3>{item.title}</h3>
           <p>{item.before}</p>
@@ -244,18 +281,18 @@ function InnovationCarousel({ onOpen, onPreview }: {
           <ul className="cl-campaign-highlights">{item.highlights.map(point => <li key={point}>{point}</li>)}</ul>
           <button type="button" className="cl-next-button" onClick={() => onOpen(item.modal)}>{item.action} <span aria-hidden="true">→</span></button>
         </div>
-      </article>
+      </article>)}
     </div>
     <div className="cl-campaign-controls">
-      <button type="button" onClick={() => go(-1)} aria-label="이전 기능">← 이전</button>
+      <button type="button" onClick={() => go(-1)} disabled={active === 0} aria-label="이전 기능">← 이전</button>
       <div className="cl-campaign-dots" aria-label="기능 선택">
         {innovationChanges.map((entry, index) => <button type="button" key={entry.title} onClick={() => select(index)} aria-label={entry.title} aria-current={index === active ? "true" : undefined}><span /></button>)}
       </div>
-      <button type="button" onClick={() => go(1)} aria-label="다음 기능">다음 →</button>
+      <button type="button" onClick={() => go(1)} disabled={active === count-1} aria-label="다음 기능">다음 →</button>
     </div>
-    <p className="cl-campaign-count" aria-live="polite">{active + 1} / {count} · {item.title}</p>
+    <p className="cl-campaign-count" aria-live="polite">{active + 1} / {count} · {innovationChanges[active]?.title}</p>
     <div className="cl-campaign-selectors" aria-label="모든 기능">
-      {innovationChanges.map((entry,index) => <button type="button" key={entry.title} aria-pressed={active === index} onClick={() => select(index, true)}>
+      {innovationChanges.map((entry,index) => <button type="button" key={entry.title} aria-pressed={active === index} onClick={() => { select(index); viewport.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" }); }}>
         <CampaignPhoto photo={entry.photo} alt=""/>
         <span>{entry.title}</span>
       </button>)}
@@ -335,7 +372,7 @@ export function SupportServiceOverview({ onConsultation }: { onConsultation?: ()
 
   return <>
     <div className="cl-next-story">
-      <section className="cl-next-section slide" data-reveal>
+      <section className="cl-next-section" data-reveal>
         <div className="cl-next-heading">
           <h2>자격증은 같아도,<br/>학습관리에는 차이가 있습니다.</h2>
           <p>사회복지사 2급은 보건복지부 소관 국가자격증으로 동일한 법정 자격요건을 충족해야 합니다.</p>
@@ -363,7 +400,7 @@ export function SupportServiceOverview({ onConsultation }: { onConsultation?: ()
         <p className="cl-next-center">필요한 이론수업, 실습, 행정절차를 완료한 후 한국사회복지사협회를 통해 자격증 발급을 신청합니다.</p>
 
       </section>
-      <section className="cl-next-section cl-next-soft slide" data-reveal>
+      <section className="cl-next-section cl-next-soft" data-reveal>
         <div className="cl-next-heading"><h2>수강료는 비교할 수 있지만,<br/>관리의 수준은 어떻게 확인하시나요?</h2><p>학습담당자의 관리 역량은 학습과 취득 일정에 큰 영향을 미칩니다. 하지만 등록 전에는 실제로 어떤 관리를 받을지 알기 어렵습니다.</p></div>
         <div className="cl-campaign-safety">
           <div className="cl-campaign-safety-photo">
@@ -378,7 +415,7 @@ export function SupportServiceOverview({ onConsultation }: { onConsultation?: ()
           </div>
         </div>
       </section>
-      <section className="cl-next-section cl-next-dark slide" data-reveal>
+      <section className="cl-next-section cl-next-dark" data-reveal>
         <div className="cl-next-heading"><p className="cl-next-eyebrow">차세대 통합 학습관리 시스템</p><h2>“잘 관리해 주겠지”에서<br/><em>“잘 관리해 주고 있네”로.</em></h2><p>전문 학습담당자의 세심한 관리에 시스템이라는 안전장치를 더했습니다.</p></div>
         <div className="cl-campaign-system-proof">
           <CampaignPhoto photo="online" alt="집에서 온라인 학습을 진행하는 연출 이미지"/>
@@ -390,28 +427,28 @@ export function SupportServiceOverview({ onConsultation }: { onConsultation?: ()
           <article><strong>학습자는 직접 확인합니다</strong><p>시작부터 마지막까지 자신의 취득 과정을 확인합니다.</p></article>
         </div>
       </section>
-      <section id="welfareon-innovation" className="cl-next-section cl-next-changes slide" data-reveal>
+      <section id="welfareon-innovation" className="cl-next-section cl-next-changes" data-reveal>
         <div className="cl-next-heading"><h2>무엇이 달라졌을까요?</h2><p>학습자의 불편함에서 시작된 다섯 가지 변화.<br/>원하는 기능을 선택해 실제 관리 방법을 확인하세요.</p></div>
         <InnovationCarousel onOpen={kind=>void openModal(kind)} onPreview={setPreviewFile}/>
         <p className="cl-next-note">신청 예상일은 정상 이수 및 행정절차 완료를 전제로 합니다. 검사 결과는 입력 및 확인된 자료를 기준으로 하며 최종 자격요건 확인이 필요합니다. 실습 배정은 기관 모집과 일정에 따라 달라집니다.</p>
       </section>
-      <section className="cl-next-section cl-next-soft slide" data-reveal>
+      <section className="cl-next-section cl-next-soft" data-reveal>
         <div className="cl-next-heading"><h2>더 많은 학습자보다,<br/>한 분 한 분을 더 세심하게.</h2><p>많은 인원을 동시에 관리하면 개인별 과정을 꼼꼼히 확인하기 어려워질 수 있습니다. 관리 품질을 위해 기수별 모집 정원을 제한합니다.</p></div>
         <div className="cl-next-cohort cl-campaign-cohort"><div><CampaignPhoto photo="cohort" alt="중장년 학습자 모임 연출 이미지"/><div className="cl-campaign-cohort-number"><span>기수별 관리 정원</span><strong>30<small>명</small></strong></div></div><div><h3>등록 학습자에게 전체 관리 서비스를 제공합니다.</h3><ul>{["개인별 학습설계 및 수업 일정 관리","학사관리시스템과 학습설계 안전검사","실습교육원·기관 배정 지원","행정절차 및 자격증 신청 안내","사회복지 분야 채용정보"].map(t=><li key={t}>{t}</li>)}</ul><p>별도의 관리비용 없이 제공됩니다.</p><small>정원 마감 시 다음 개강반으로 안내합니다.</small></div></div>
       </section>
-      <section className="cl-next-section cl-next-dark slide" data-reveal>
+      <section className="cl-next-section cl-next-dark" data-reveal>
         <div className="cl-next-heading"><h2>관리를 잘한다는 말보다,<br/>직접 확인할 수 있는 관리.</h2><p>등록 전 실제 서비스 화면과 관리 방식을 확인하고 결정하세요.</p></div>
         <div className="cl-next-trial"><strong>24시간 무료 체험</strong><p>최초 체험 시작 후 24시간 동안 조회용 테스트 계정으로 확인할 수 있습니다.</p><button type="button" className="cl-next-button" onClick={()=>void openModal("portal")}>학사관리시스템 체험하기 <span aria-hidden="true">→</span></button></div>
       </section>
-      <section className="cl-next-section slide" data-reveal>
+      <section className="cl-next-section" data-reveal>
         <div className="cl-next-heading"><h2>어떤 부분이 궁금하신가요?</h2></div>
         <div className="cl-next-faq">{innovationFaq.map(item=><details key={item.question}><summary>{item.question}</summary><div><p>{item.answer}</p>{item.modal ? <button className="cl-next-link" type="button" onClick={()=>void openModal(item.modal!)}>{item.action} →</button> : onConsultation ? <button className="cl-next-link" type="button" onClick={onConsultation}>{item.action} →</button> : <a className="cl-next-link" href="/consultation">{item.action} →</a>}</div></details>)}</div>
       </section>
-      <section className="cl-next-section cl-next-soft slide" data-reveal>
+      <section className="cl-next-section cl-next-soft" data-reveal>
         <div className="cl-next-heading"><h2>안전한 등록은 직접 확인하는 것부터.</h2><p>평가인정 교육원과 수강과목을 확인하고 교육원 공식 홈페이지에서 직접 결제하세요. 담당자의 개인계좌로 입금하지 않습니다.</p></div>
         <div className="cl-next-safe-links"><a className="cl-next-link" href={cbInstitution} target="_blank" rel="noopener noreferrer">평가인정 교육원 확인 ↗</a><a className="cl-next-link" href="https://www.welfare.net/lic" target="_blank" rel="noopener noreferrer">한국사회복지사협회 자격관리센터 ↗</a></div>
       </section>
-      <section className="cl-next-section cl-next-dark cl-next-final slide" data-reveal>
+      <section className="cl-next-section cl-next-dark cl-next-final" data-reveal>
         <div className="cl-next-heading"><h2>학습자의 불편함에서<br/>시작된 혁신.</h2><p>사회복지 통합지원센터<br/>나에게 필요한 과목과 취득 과정부터 확인해 보세요.</p></div>
         {onConsultation ? <button className="cl-next-button" type="button" onClick={onConsultation}>개인별 취득 과정 안내받기 →</button> : <a className="cl-next-button" href="/consultation">개인별 취득 과정 안내받기 →</a>}
         <p className="cl-next-note">상담 신청은 교육과정 등록과 별개입니다. 인물 사진은 이해를 돕기 위한 AI 연출 이미지입니다.</p>

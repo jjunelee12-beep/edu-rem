@@ -766,8 +766,8 @@
 .cl-brand-page .cl-campaign-hero-device {position:absolute;left:5%;bottom:5%;width:39%;max-height:87%;overflow:hidden;filter:drop-shadow(0 9px 14px #06152e55);background:white;border:5px solid #1a365b;border-radius:15px}
 .cl-brand-page .cl-campaign-hero-device img {display:block;width:100%;height:auto;object-fit:contain;max-height:330px;object-position:top}
 .cl-brand-page .cl-campaign-benefits {max-width:1180px;margin:0 auto 33px;padding:0 28px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
-.cl-brand-page .cl-campaign-benefits>div {display:grid;grid-template-columns:50px 1fr;gap:4px 12px;align-items:center;background:linear-gradient(145deg,#20477a,#142e54);border:1px solid #79b8ff50;border-radius:14px;padding:18px;color:#fff}
-.cl-brand-page .cl-campaign-benefits>div>span {grid-row:1/3;width:48px;height:48px;display:grid;place-items:center;border-radius:13px;background:#70b8ff22;color:#a9dbff;font-size:30px;font-weight:800}
+.cl-brand-page .cl-campaign-benefits>button {display:grid;grid-template-columns:50px 1fr;gap:4px 12px;align-items:center;background:linear-gradient(145deg,#20477a,#142e54);border:1px solid #79b8ff50;border-radius:14px;padding:18px;color:#fff}
+.cl-brand-page .cl-campaign-benefits>button>span {grid-row:1/3;width:48px;height:48px;display:grid;place-items:center;border-radius:13px;background:#70b8ff22;color:#a9dbff;font-size:30px;font-weight:800}
 .cl-brand-page .cl-campaign-benefits strong {font-size:clamp(17px,2vw,21px);line-height:1.3}
 .cl-brand-page .cl-campaign-benefits small {color:#c6daf5;font-size:14px;line-height:1.4}
 .cl-brand-page .cl-campaign-hero .cl-next-film {max-width:850px;width:calc(100% - 56px)}
@@ -837,8 +837,8 @@
   .cl-brand-page .cl-campaign-hero-visual {aspect-ratio:1.55;min-height:0;border-radius:15px}
   .cl-brand-page .cl-campaign-hero-device {width:36%;border-width:3px;border-radius:10px}
   .cl-brand-page .cl-campaign-benefits {padding:0 18px;gap:7px;margin-bottom:23px}
-  .cl-brand-page .cl-campaign-benefits>div {display:flex;flex-direction:column;text-align:center;padding:12px 4px;gap:7px;border-radius:11px}
-  .cl-brand-page .cl-campaign-benefits>div>span {width:35px;height:35px;font-size:23px}
+  .cl-brand-page .cl-campaign-benefits>button {display:flex;flex-direction:column;text-align:center;padding:12px 4px;gap:7px;border-radius:11px}
+  .cl-brand-page .cl-campaign-benefits>button>span {width:35px;height:35px;font-size:23px}
   .cl-brand-page .cl-campaign-benefits strong {font-size:14px}
   .cl-brand-page .cl-campaign-benefits small {font-size:11px}
   .cl-brand-page .cl-campaign-hero .cl-next-film {width:calc(100% - 36px)}
@@ -989,3 +989,114 @@
 }
 .cl-brand-page .cl-campaign-device img {flex-shrink:1;min-height:0}
 .cl-campaign-screen-unavailable {display:block;background:#f2f6fc;color:#415c7c;font-size:13px;line-height:1.5;text-align:center;padding:14px 8px;border-radius:9px;min-height:64px}
+
+/* Actual horizontal campaign sliders; no dependency on the old guide .slide class. */
+.cl-brand-page .cl-campaign-hero-slider,
+.cl-brand-page .cl-campaign-carousel {min-width:0;width:100%}
+.cl-brand-page .cl-campaign-snap {
+  --slide-peek:72px;
+  --slide-gap:14px;
+  display:flex;
+  align-items:stretch;
+  gap:var(--slide-gap);
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  overflow-x:auto;
+  overflow-y:hidden;
+  scrollbar-width:none;
+  scroll-snap-type:x mandatory;
+  overscroll-behavior-inline:contain;
+  touch-action:pan-x pan-y;
+  box-sizing:border-box;
+}
+.cl-brand-page .cl-campaign-snap::-webkit-scrollbar {display:none}
+.cl-brand-page .cl-campaign-snap::after {content:"";flex:0 0 calc(var(--slide-peek) - var(--slide-gap))}
+.cl-brand-page .cl-campaign-snap > * {flex:0 0 calc(100% - var(--slide-peek));min-width:0;box-sizing:border-box;scroll-snap-align:start}
+.cl-brand-page .cl-campaign-hero-track {--slide-peek:42px;--slide-gap:12px;border-radius:18px}
+.cl-brand-page .cl-campaign-hero-track .cl-campaign-hero-visual {min-height:0;aspect-ratio:1.28;box-shadow:none;border-radius:18px}
+.cl-brand-page .cl-campaign-hero-track .cl-campaign-hero-visual>img {object-position:70% center}
+.cl-brand-page .cl-campaign-hero-track .cl-campaign-hero-device {bottom:23%;max-height:70%;width:38%}
+.cl-brand-page .cl-campaign-hero-caption {
+  position:absolute;inset:auto 0 0;padding:25px 17px 13px;
+  background:linear-gradient(transparent,#071b32e8 45%,#071b32f5);
+  color:#fff;font-size:clamp(18px,2vw,25px);font-weight:850;line-height:1.3;
+}
+.cl-brand-page .cl-campaign-hero-caption small {display:block;font-size:14px;color:#d7e8ff;font-weight:650;margin-top:3px}
+.cl-brand-page .cl-campaign-hero-controls {display:flex;align-items:center;gap:10px;margin-top:10px;color:#fff}
+.cl-brand-page .cl-campaign-hero-controls>button {min-width:46px;min-height:46px;border:1px solid #7ba5d7;background:#fff;color:#123d71;border-radius:50%;font:inherit;font-size:22px;font-weight:850;cursor:pointer}
+.cl-brand-page .cl-campaign-hero-controls>span {font-size:15px;font-weight:750;white-space:nowrap}
+.cl-brand-page .cl-campaign-hero-controls .cl-campaign-dots button span {background:#809bb9}
+.cl-brand-page .cl-campaign-hero-controls .cl-campaign-dots button[aria-current="true"] span {background:#fff}
+.cl-brand-page .cl-campaign-hero-controls>button:disabled {opacity:.55;cursor:default}
+.cl-brand-page .cl-campaign-benefits>button {font:inherit;text-align:left;cursor:pointer;width:100%}
+.cl-brand-page .cl-campaign-benefits>button[aria-pressed="true"] {border-color:#a7d5ff;box-shadow:inset 0 0 0 1px #a7d5ff;background:#254f82}
+.cl-brand-page .cl-campaign-slide-wrap.cl-campaign-snap {border:0;border-radius:18px;box-shadow:none;background:transparent;scroll-margin-top:24px}
+.cl-brand-page .cl-campaign-slide-wrap.cl-campaign-snap .cl-campaign-slide {border:1px solid #d4e3f3;border-radius:18px;overflow:hidden;background:#fff;animation:none;align-self:stretch}
+.cl-brand-page .cl-campaign-slider-bar {display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;font-size:16px;color:#244a77;font-weight:750}
+.cl-brand-page .cl-campaign-slider-bar strong {font-variant-numeric:tabular-nums;color:#075ac0}
+.cl-brand-page .cl-campaign-controls>button {background:#105ab7;color:#fff;border-color:#105ab7;min-height:48px}
+.cl-brand-page .cl-campaign-controls>button:disabled {background:#e9eff6;color:#5a6b80;border-color:#cbd8e6;cursor:default}
+.cl-brand-page .cl-campaign-snap:focus-visible,.cl-brand-page .cl-campaign-hero-controls button:focus-visible,.cl-brand-page .cl-campaign-controls button:focus-visible,.cl-brand-page .cl-campaign-benefits button:focus-visible {outline:3px solid #71b5ff;outline-offset:2px}
+
+/* Explicit dark-section palette for both public pages, regardless of guide stylesheet load order. */
+.cl-brand-page .cl-next-story section.cl-next-section.cl-next-dark {
+  background:linear-gradient(135deg,#123454,#0b213c)!important;
+  color:#fff!important;opacity:1!important;transform:none!important;
+  border:0;box-shadow:none;border-radius:0;
+}
+.cl-brand-page .cl-next-story section.cl-next-dark .cl-next-heading h2 {color:#fff!important}
+.cl-brand-page .cl-next-story section.cl-next-dark .cl-next-heading h2 em,
+.cl-brand-page .cl-next-story section.cl-next-dark .cl-next-heading .cl-next-eyebrow,
+.cl-brand-page .cl-next-story section.cl-next-dark .cl-next-principles strong {color:#b5d6ff!important}
+.cl-brand-page .cl-next-story section.cl-next-dark .cl-next-heading p:not(.cl-next-eyebrow),
+.cl-brand-page .cl-next-story section.cl-next-dark .cl-next-principles p,
+.cl-brand-page .cl-next-story section.cl-next-dark .cl-next-trial p,
+.cl-brand-page .cl-next-story section.cl-next-dark .cl-next-note {color:#e0ebf9!important}
+.cl-brand-page .cl-next-story section.cl-next-dark .cl-next-button {background:#fff!important;color:#123e78!important;border:1px solid #fff!important}
+.cl-brand-page .cl-next-story section.cl-next-dark .cl-next-button:hover {background:#daeaff!important}
+.cl-brand-page .cl-next-story section.cl-next-final {padding-block:clamp(42px,7vw,78px);text-align:center}
+.cl-brand-page .cl-next-story section.cl-next-final .cl-next-heading {margin-bottom:24px}
+.cl-brand-page .cl-next-story section.cl-next-final .cl-next-note {margin:18px auto 0}
+.cl-brand-page .cl-next-story section.cl-next-section[data-reveal] {opacity:1!important;transform:none!important}
+@media(max-width:700px) {
+  .cl-brand-page .cl-campaign-snap {--slide-peek:27px;--slide-gap:9px}
+  .cl-brand-page .cl-campaign-hero-track {--slide-peek:26px;--slide-gap:9px}
+  .cl-brand-page .cl-campaign-hero-track .cl-campaign-hero-visual {aspect-ratio:1.4;border-radius:14px}
+  .cl-brand-page .cl-campaign-hero-track .cl-campaign-hero-device {bottom:27%;max-height:63%;width:36%}
+  .cl-brand-page .cl-campaign-hero-caption {font-size:19px;padding:23px 12px 11px}
+  .cl-brand-page .cl-campaign-hero-caption small {font-size:13px}
+  .cl-brand-page .cl-campaign-benefits>button {text-align:center}
+  .cl-brand-page .cl-campaign-slider-bar {font-size:14px}
+  .cl-brand-page .cl-campaign-slide-wrap.cl-campaign-snap .cl-campaign-slide {border-radius:14px}
+  .cl-brand-page .cl-campaign-slide-wrap .cl-campaign-slide-title {padding:19px 15px 12px}
+  .cl-brand-page .cl-campaign-slide-wrap .cl-campaign-slide-copy {padding:17px 15px 20px}
+}
+
+/* Visible navigation above the feature carousel, not only below the content. */
+.cl-brand-page .cl-campaign-slider-arrows {
+  display:flex;align-items:center;gap:10px;flex-shrink:0;
+}
+.cl-brand-page .cl-campaign-slider-arrows button {
+  display:grid;place-items:center;
+  width:46px;min-width:46px;height:46px;padding:0;
+  border:1px solid #105ab7;border-radius:50%;
+  background:#105ab7;color:#fff;
+  font:inherit;font-size:23px;font-weight:800;cursor:pointer;
+}
+.cl-brand-page .cl-campaign-slider-arrows button:disabled {
+  border-color:#cbd8e6;background:#e9eff6;color:#62758d;cursor:default;
+}
+.cl-brand-page .cl-campaign-slider-arrows button:focus-visible {
+  outline:3px solid #71b5ff;outline-offset:2px;
+}
+.cl-brand-page .cl-campaign-hero-controls>button {
+  border-radius:10px;padding:8px 11px;white-space:nowrap;font-size:15px;line-height:1.3;
+}
+@media(max-width:380px) {
+  .cl-brand-page .cl-campaign-hero-controls {gap:5px}
+  .cl-brand-page .cl-campaign-hero-controls>button {padding:8px;font-size:14px}
+  .cl-brand-page .cl-campaign-hero-controls .cl-campaign-dots button {min-width:20px}
+  .cl-brand-page .cl-campaign-slider-arrows {gap:6px}
+  .cl-brand-page .cl-campaign-slider-arrows button {width:42px;min-width:42px;height:42px}
+}
