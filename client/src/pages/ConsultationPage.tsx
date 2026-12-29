@@ -401,7 +401,7 @@ export function SupportServiceOverview({ onConsultation }: { onConsultation?: ()
 
       </section>
       <section className="cl-next-section cl-next-soft" data-reveal>
-        <div className="cl-next-heading"><h2>수강료는 비교할 수 있지만,<br/>관리의 수준은 어떻게 확인하시나요?</h2><p>학습담당자의 관리 역량은 학습과 취득 일정에 큰 영향을 미칩니다. 하지만 등록 전에는 실제로 어떤 관리를 받을지 알기 어렵습니다.</p></div>
+        <div className="cl-next-heading"><h2>관리의 수준은 어떻게 확인하시나요?</h2><p>학습담당자의 관리 역량은 학습과 취득 일정에 큰 영향을 미칩니다. 하지만 등록 전에는 실제로 어떤 관리를 받을지 알기 어렵습니다.</p></div>
         <div className="cl-campaign-safety">
           <div className="cl-campaign-safety-photo">
             <CampaignPhoto photo="admin" alt="학습 일정을 수기로 확인하는 연출 이미지"/>

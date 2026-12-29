@@ -1,5 +1,6 @@
 import ConsultationForm, { type PreStudyConsultation } from "@/components/ConsultationForm";
 import ConsultationPage from "@/pages/ConsultationPage";
+import WelfareDevelopmentStoryPage from "@/pages/WelfareDevelopmentStoryPage";
 import FreeEducationPage from "@/components/FreeEducationPage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import PrivateCertificateSupportDialog from "@/components/PrivateCertificateSupportDialog";
@@ -17,6 +18,7 @@ import EmploymentKakaoMap, {
 import PracticeKakaoMap, {
   loadKakao as loadPracticeKakao,
 } from "@/components/PracticeKakaoMap";
+import WelfareAnonymousQuestions from "@/components/WelfareAnonymousQuestions";
 
 import {
   Dialog,
@@ -4078,6 +4080,13 @@ if (supportEmbed) {
 
  if (section === "consultation") return <ConsultationPage />;
 
+if (
+  new URLSearchParams(window.location.search).get("section") ===
+  "development-story"
+) {
+  return <WelfareDevelopmentStoryPage />;
+}
+
  return <div className="min-h-screen bg-[#f1f5fb] text-slate-900"><div className="mx-auto flex min-h-screen max-w-[560px] flex-col bg-[#f8fafc] shadow-[0_0_40px_rgba(18,48,88,.08)]">
  <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/95 px-4 py-3 backdrop-blur"><div className="flex items-center justify-between gap-2"><button onClick={()=>section==="home"?setMenu(v=>!v):go("home")} className="flex min-w-0 items-center gap-2 text-left">
 
@@ -4204,6 +4213,37 @@ if (supportEmbed) {
   </h2>
 
   <div className="space-y-2.5">
+
+  <button
+    type="button"
+    data-support-consultation="true"
+    onClick={() => go("consultation")}
+    className="group flex min-h-[96px] w-full items-center gap-3 rounded-[17px] bg-gradient-to-br from-[#164b9c] to-[#0869d8] px-4 py-4 text-left text-white shadow-md transition-all hover:brightness-110 active:scale-[0.99]"
+  >
+    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-white/15">
+      <MessageCircle size={25} />
+    </span>
+
+    <span className="min-w-0 flex-1">
+      <span className="block text-[13px] font-semibold text-blue-100">
+        사회복지사 2급
+      </span>
+
+      <span className="mt-0.5 block text-[19px] font-black !text-white">
+        무료 상담 신청하기
+      </span>
+
+      <span className="mt-1 block text-[11px] text-blue-100">
+        나에게 맞는 취득 과정과 학습일정 안내
+      </span>
+    </span>
+
+    <ChevronRight
+      size={20}
+      className="shrink-0 text-white"
+    />
+  </button>
+
     {[
       {
         href: "/intro",
@@ -4254,13 +4294,18 @@ if (supportEmbed) {
   </div>
 </section>
 
+{/* 익명 질문·답변 커뮤니티 */}
+<WelfareAnonymousQuestions />
+
 {/* 주요 서비스 및 등록자 지원 서비스 */}
 {[
   {
     title: "주요 서비스",
     label: "무료 이용",
     cards: MAIN_CARDS.filter(
-  c => c.key !== "freeEducation" || educationEnabled
+  c =>
+    c.key !== "consultation" &&
+    (c.key !== "freeEducation" || educationEnabled)
 ),
   },
   {
@@ -4525,8 +4570,16 @@ go(c.key);
       </a>
 
       <p className="mt-1 text-[9px] leading-[1.5] text-slate-500">
-        이재준 (개발·운영 담당)
-      </p>
+  이재준 (개발·운영 담당)
+</p>
+
+<a
+  href="/employment-center?section=development-story"
+  className="mt-3 flex items-center gap-1 break-keep rounded-md bg-blue-50 px-2 py-2 text-[10px] font-bold leading-4 text-blue-700 transition hover:bg-blue-100"
+>
+  사회복지 통합지원센터 개발 이야기
+  <ChevronRight size={12} className="shrink-0" />
+</a>
     </div>
   </div>
 {/* 상담 및 SNS 채널 */}

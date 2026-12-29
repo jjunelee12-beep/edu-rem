@@ -9446,3 +9446,52 @@ export const apiErrorLogs = mysqlTable(
 
 export type ApiErrorLog = typeof apiErrorLogs.$inferSelect;
 export type InsertApiErrorLog = typeof apiErrorLogs.$inferInsert;
+
+
+export const welfarePublicQuestions = mysqlTable(
+  "welfare_public_questions",
+  {
+    id: int("id").autoincrement().primaryKey(),
+
+    organizationId: int("organizationId").notNull(),
+
+    question: varchar("question", {
+      length: 500,
+    }).notNull(),
+
+    answer: text("answer"),
+
+    source: mysqlEnum("source", [
+      "visitor",
+      "operator",
+    ])
+      .notNull()
+      .default("visitor"),
+
+    status: mysqlEnum("status", [
+      "pending",
+      "published",
+      "hidden",
+    ])
+      .notNull()
+      .default("pending"),
+
+    createdAt: timestamp("createdAt")
+      .defaultNow()
+      .notNull(),
+
+    updatedAt: timestamp("updatedAt")
+      .defaultNow()
+      .onUpdateNow()
+      .notNull(),
+  },
+  table => ({
+    scopeStatusIdx: index(
+      "idx_welfare_questions_scope_status_id"
+    ).on(
+      table.organizationId,
+      table.status,
+      table.id
+    ),
+  })
+);

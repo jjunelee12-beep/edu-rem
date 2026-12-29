@@ -152,6 +152,8 @@ import {
   resolveNileRecognizedSubjects,
 } from "./nile/nile-recognized-subject-resolver";
 
+import { welfareQuestionsRouter } from "./routes/welfare-questions.router";
+
 async function applyNileClassificationToUniversityTranscript(
   params: {
     student:
@@ -3765,6 +3767,8 @@ Number(portalSession.organizationId) ===
 }
 
 export const appRouter = router({
+
+  welfareQuestions: welfareQuestionsRouter,
 
   // ─── 위드원교육 취업정보센터 ─────────────────────
   employmentCenter: router({
@@ -13934,6 +13938,36 @@ isPreStudyConsultation:
     );
   }
 
+const supportConsultationToken =
+  process.env.SUPPORT_CONSULTATION_TOKEN?.trim();
+
+let consultationPhone = input.phone;
+
+if (
+  supportConsultationToken &&
+  input.publicToken === supportConsultationToken
+) {
+  const compact = input.phone.trim().replace(/[\s-]/g, "");
+
+  const digits = compact.startsWith("+82")
+    ? "0" + compact.slice(3)
+    : compact;
+
+  if (
+    !/^(?:\+82)?[0-9]+$/.test(compact) ||
+    !/^010[0-9]{8}$/.test(digits) ||
+    digits === "01000000000"
+  ) {
+    throwAppError(
+      ERROR_CODES.INVALID_REQUEST,
+      "휴대전화 번호 11자리를 정확히 입력해주세요.",
+      400
+    );
+  }
+
+  consultationPhone = digits;
+}
+
   return db.createPublicStaffConsultation({
               publicToken:
                 input.publicToken,
@@ -13941,8 +13975,7 @@ isPreStudyConsultation:
               clientName:
                 input.clientName,
 
-              phone:
-                input.phone,
+             phone: consultationPhone,
 
               finalEducation:
                 input.finalEducation,

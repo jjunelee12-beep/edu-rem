@@ -1,7 +1,57 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+
+import {
+  Phone,
+  UserRound,
+  ChevronRight,
+} from "lucide-react";
 import { useId, useState } from "react";
 import { trpc } from "@/lib/trpc";
 const CENTER_LOGO = "/images/employment-center/social-welfare-logo.png";
 const CONSULTATION_TOKEN = (import.meta.env.VITE_SUPPORT_CONSULTATION_TOKEN || "").trim();
+function getMobileDigits(value: string): string | null {
+  const compact = value.trim().replace(/[\s-]/g, "");
+
+  if (!/^(?:\+82)?[0-9]*$/.test(compact)) {
+    return null;
+  }
+
+  return compact.startsWith("+82")
+    ? "0" + compact.slice(3)
+    : compact;
+}
+
+function isValidMobilePhone(value: string): boolean {
+  const digits = getMobileDigits(value);
+
+  return (
+    digits !== null &&
+    /^010[0-9]{8}$/.test(digits) &&
+    digits !== "01000000000"
+  );
+}
+
+function formatMobilePhone(value: string): string {
+  const digits = getMobileDigits(value);
+
+  if (digits === null || digits.length > 11) {
+    return value;
+  }
+
+  if (digits.length <= 3) return digits;
+
+  if (digits.length <= 7) {
+    return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  }
+
+  return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+}
 export type PreStudyConsultation = {
   finalEducation: string;
   notes: string;
@@ -18,8 +68,73 @@ export default function ConsultationForm({
   inlineMode?: boolean;
 }) {
   const privacyId = useId();
+const [profileOpen, setProfileOpen] = useState(false);
+
+const profileQuery =
+  trpc.staffProfile.public.getByToken.useQuery(
+    {
+      token: "640d2c94556b41e1807e7db6982ede17",
+    },
+    {
+      enabled: profileOpen,
+      retry: false,
+    }
+  );
+
+const profile = profileQuery.data?.profile;
+
+const rawPhone = String(profile?.publicPhone || "").trim();
+
+const publicPhone = rawPhone.replace(/[\s-]/g, "");
+
+const showPublicPhone =
+  Boolean(profile?.showPhone) &&
+  /^\+?[0-9]{9,15}$/.test(publicPhone);
+
+const rawProfileImage =
+  String(profile?.profileImageUrl || "").trim();
+
+const apiBaseUrl =
+  String(import.meta.env.VITE_API_BASE_URL || "")
+    .replace(/\/$/, "");
+
+const profileImageUrl = !rawProfileImage
+  ? ""
+  : /^https?:\/\//i.test(rawProfileImage)
+    ? rawProfileImage
+    : rawProfileImage.startsWith("//")
+      ? `https:${rawProfileImage}`
+      : `${apiBaseUrl}/${rawProfileImage.replace(/^\/+/, "")}`;
+
+const profileSections = [
+  {
+    title: "자기소개",
+    content: profile?.introduction,
+  },
+  {
+    title: "주요 경력",
+    content: profile?.careerText,
+  },
+  {
+    title: "수상 이력",
+    content: profile?.awardText,
+  },
+  {
+    title: "자격 및 교육 이력",
+    content: profile?.qualificationText,
+  },
+  {
+    title: "상담 및 학습관리 방식",
+    content: profile?.consultationStyle,
+  },
+].filter(item => String(item.content || "").trim());
   const [clientName, setClientName] = useState("");
   const [phone, setPhone] = useState("");
+const [phoneTouched, setPhoneTouched] = useState(false);
+
+const phoneValid = isValidMobilePhone(phone);
+const showPhoneError = phoneTouched && !phoneValid;
+const phoneHintId = useId();
   const [finalEducation, setFinalEducation] =
   useState(preStudyPlan?.finalEducation ?? "");
 
@@ -57,11 +172,18 @@ const [privacyExpanded, setPrivacyExpanded] = useState(false);
     e.preventDefault();
     setError("");
 
-    const digits = phone.replace(/\D/g, "");
-    if (clientName.trim().length < 2 || digits.length < 10 || digits.length > 11) {
-      setError("이름과 연락처를 정확히 입력해주세요.");
-      return;
-    }
+    const digits = getMobileDigits(phone);
+
+if (clientName.trim().length < 2) {
+  setError("이름을 정확히 입력해주세요.");
+  return;
+}
+
+if (digits === null || !isValidMobilePhone(phone)) {
+  setPhoneTouched(true);
+  setError("010으로 시작하는 휴대전화 번호 11자리를 정확히 입력해주세요.");
+  return;
+}
     if (!finalEducation) {
       setError("최종학력을 선택해주세요.");
       return;
@@ -206,6 +328,183 @@ const consultationBackground =
   </p>
 </div>
 
+<div className="mb-5">
+
+  {/* 담당자 프로필 버튼 */}
+  <button
+    type="button"
+    onClick={() => setProfileOpen(true)}
+    className="mb-3 flex w-full items-center gap-3 rounded-xl border border-[#7594c2] bg-white/10 p-4 text-left transition-all hover:bg-white/20"
+  >
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15">
+      <UserRound size={23} className="text-white" />
+    </span>
+
+    <span className="min-w-0 flex-1">
+      <span className="block text-[16px] font-bold !text-white">
+        담당자 프로필 확인하기
+      </span>
+
+      <span className="mt-1 block text-[12px] text-[#c5d2e8]">
+        담당자 이력 및 직접 전화 상담
+      </span>
+    </span>
+
+    <ChevronRight size={19} className="text-white" />
+  </button>
+
+  {/* 담당자 프로필 다이얼로그 */}
+  <Dialog
+    open={profileOpen}
+    onOpenChange={setProfileOpen}
+  >
+    <DialogContent
+      className="max-h-[90dvh] w-[calc(100%-24px)] max-w-lg overflow-y-auto rounded-[24px] bg-white p-5 !text-slate-900"
+    >
+      <DialogHeader>
+        <DialogTitle className="text-[18px] font-bold !text-slate-900">
+          전문 학습담당자 프로필
+        </DialogTitle>
+
+        <DialogDescription>
+          사회복지사 2급 취득 과정 안내
+        </DialogDescription>
+      </DialogHeader>
+
+      {profileQuery.isLoading ? (
+        <div className="py-12 text-center text-sm text-slate-500">
+          담당자 정보를 불러오는 중입니다.
+        </div>
+      ) : profileQuery.isError || !profile ? (
+        <div className="py-12 text-center text-sm text-slate-500">
+          담당자 정보를 불러올 수 없습니다.
+        </div>
+      ) : (
+        <div className="space-y-4">
+
+          {/* 프로필 상단 */}
+          <div className="rounded-[20px] bg-gradient-to-br from-[#102b50] to-[#23569b] p-5">
+
+            <div className="flex items-center gap-4">
+
+              <div className="flex h-[94px] w-[94px] shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-white">
+                {profileImageUrl ? (
+                  <img
+                    src={profileImageUrl}
+                    alt="학습담당자 프로필"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <UserRound
+                    size={46}
+                    className="text-slate-400"
+                  />
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1">
+
+                <p className="text-[11px] font-semibold text-blue-200">
+                  사회복지사 2급 전문 학습담당자
+                </p>
+
+                <h3 className="mt-1 text-[25px] font-extrabold !text-white">
+                  {profile.displayName}
+                </h3>
+
+                <span className="mt-2 inline-block rounded-lg bg-white/15 px-3 py-1 text-[11px] font-bold !text-white">
+                  사회복지사 2급
+                </span>
+
+              </div>
+
+            </div>
+
+            {profile.headline && (
+              <p className="mt-4 text-[13px] leading-6 text-blue-100">
+                {profile.headline}
+              </p>
+            )}
+
+          </div>
+
+          {/* 기존 공개 프로필 상세 내용 */}
+          {profileSections.map(section => (
+            <section
+              key={section.title}
+              className="rounded-2xl border border-slate-200 bg-white p-4"
+            >
+              <h4 className="mb-3 flex items-center gap-2 text-[15px] font-extrabold text-slate-900">
+
+                <span className="h-4 w-1 rounded-full bg-blue-600" />
+
+                {section.title}
+
+              </h4>
+
+              <p className="whitespace-pre-line break-words text-[13px] leading-7 text-slate-700">
+                {section.content}
+              </p>
+
+            </section>
+          ))}
+
+          {/* 직접 전화 상담 */}
+          {showPublicPhone && (
+            <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4">
+
+              <h4 className="text-center text-[15px] font-extrabold text-slate-900">
+                지금 바로 상담하고 싶으신가요?
+              </h4>
+
+              <a
+                href={`tel:${publicPhone}`}
+                className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-[16px] font-bold !text-white"
+              >
+                <Phone size={19} />
+                전화 상담하기
+              </a>
+
+              <p className="mt-2 text-center text-[13px] font-semibold text-slate-600">
+                {rawPhone}
+              </p>
+
+            </div>
+          )}
+
+        </div>
+      )}
+    </DialogContent>
+  </Dialog>
+
+  <a
+    href="https://open.kakao.com/o/sBXt0j9g"
+    target="_blank"
+    rel="noopener noreferrer"
+    className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#FEE500] px-4 text-[16px] font-extrabold !text-[#191919] shadow-md transition-all hover:brightness-95 active:scale-[0.99]"
+  >
+    <span aria-hidden="true">💬</span>
+    카카오톡 상담하기
+  </a>
+
+  <p className="mt-2 text-center text-[12px] leading-5 text-[#dce7f7]">
+    전화 상담이 부담스러우시다면
+    <br />
+    카카오톡으로 편하게 문의해 주세요.
+  </p>
+
+  <div className="mt-4 flex items-center gap-3">
+    <div className="h-px flex-1 bg-[#49638d]" />
+
+    <span className="text-[11px] text-[#c5d2e8]">
+      또는 전화 상담 신청
+    </span>
+
+    <div className="h-px flex-1 bg-[#49638d]" />
+  </div>
+
+</div>
+
         <form
   onSubmit={handleSubmit}
   className="space-y-4 rounded-[20px] border border-[#49638d] p-4 !text-white shadow-[0_8px_24px_rgba(0,0,0,0.15)] sm:p-5"
@@ -216,42 +515,86 @@ const consultationBackground =
   }}
 >
           {/* 이름 및 연락처 */}
-          <div className="grid grid-cols-2 gap-3">
-            <label className="min-w-0">
-              <span className="mb-2 block text-[13px] font-semibold text-white">
-                이름
-                <span className="ml-1 text-[#a8c5ff]">*</span>
-              </span>
+<div className="grid grid-cols-2 gap-3">
 
-              <input
-                className={fieldClass}
-                value={clientName}
-                onChange={e => setClientName(e.target.value)}
-                placeholder="이름"
-                autoComplete="name"
-                maxLength={100}
-                required
-              />
-            </label>
+  <label className="min-w-0">
+    <span className="mb-2 block text-[13px] font-semibold text-white">
+      이름
+      <span className="ml-1 text-[#a8c5ff]">*</span>
+    </span>
 
-            <label className="min-w-0">
-              <span className="mb-2 block text-[13px] font-semibold text-white">
-                연락처
-                <span className="ml-1 text-[#a8c5ff]">*</span>
-              </span>
+    <input
+      className={fieldClass}
+      value={clientName}
+      onChange={e => setClientName(e.target.value)}
+      placeholder="이름"
+      autoComplete="name"
+      maxLength={100}
+      required
+    />
+  </label>
 
-              <input
-                className={fieldClass}
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={phone}
-                onChange={e => setPhone(e.target.value)}
-                placeholder="010-0000-0000"
-                required
-              />
-            </label>
-          </div>
+  <label className="min-w-0">
+    <span className="mb-2 block text-[13px] font-semibold text-white">
+      연락처
+      <span className="ml-1 text-[#a8c5ff]">*</span>
+    </span>
+
+    <input
+      className={`${fieldClass} ${
+        showPhoneError
+          ? "!border-red-400 !ring-1 !ring-red-400"
+          : ""
+      }`}
+      type="tel"
+      inputMode="numeric"
+      autoComplete="tel-national"
+      value={phone}
+      onChange={e => {
+        const raw = e.target.value;
+
+        const atEnd =
+          e.target.selectionStart === raw.length;
+
+        const deleting = (e.nativeEvent as InputEvent)
+          .inputType?.startsWith("delete");
+
+        setPhone(
+          atEnd && !deleting
+            ? formatMobilePhone(raw)
+            : raw
+        );
+      }}
+      onBlur={() => {
+        setPhone(formatMobilePhone(phone));
+        setPhoneTouched(true);
+      }}
+      aria-invalid={showPhoneError}
+      aria-describedby={phoneHintId}
+      placeholder="010-0000-0000"
+      required
+    />
+
+    <span
+      id={phoneHintId}
+      aria-live="polite"
+      className={`mt-1 block text-[11px] leading-4 ${
+        showPhoneError
+          ? "text-red-300"
+          : phoneValid
+            ? "text-emerald-300"
+            : "text-[#c5d2e8]"
+      }`}
+    >
+      {showPhoneError
+        ? "휴대전화 번호 11자리를 확인해 주세요."
+        : phoneValid
+          ? "연락처 형식 확인 완료"
+          : "휴대전화 번호 11자리"}
+    </span>
+  </label>
+
+</div>
 
           {/* 일반 상담에서만 최종학력 표시 */}
           {!isPreStudyConsultation && (
@@ -458,19 +801,19 @@ style={{
 
           <button
   type="submit"
-  disabled={submit.isPending || !agree}
+  disabled={submit.isPending || !agree || !phoneValid}
   className="h-[54px] w-full rounded-xl border border-transparent text-[16px] font-bold transition-all hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed !opacity-100"
   style={{
     background:
-      submit.isPending || !agree
+      submit.isPending || !agree || !phoneValid
         ? "#3b5073"
         : "linear-gradient(110deg, #397fe9 0%, #2458d3 55%, #214ab7 100%)",
     color:
-      submit.isPending || !agree
+      submit.isPending || !agree || !phoneValid
         ? "#d5dfed"
         : "#ffffff",
     boxShadow:
-      submit.isPending || !agree
+      submit.isPending || !agree || !phoneValid
         ? "none"
         : "0 5px 18px rgba(40,116,235,0.35)",
   }}
