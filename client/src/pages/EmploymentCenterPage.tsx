@@ -4087,6 +4087,54 @@ if (
   return <WelfareDevelopmentStoryPage />;
 }
 
+if (
+  new URLSearchParams(window.location.search).get("section") ===
+  "anonymous-questions"
+) {
+  return (
+    <div className="min-h-screen bg-[#f1f5fb] text-slate-900">
+
+      <div className="mx-auto flex min-h-screen max-w-[560px] flex-col bg-[#f8fafc] shadow-sm">
+
+        {/* 커뮤니티 페이지 헤더 */}
+        <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
+
+          <a
+            href="/employment-center"
+            aria-label="홈으로 돌아가기"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"
+          >
+            <ArrowLeft size={20} />
+          </a>
+
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold text-blue-600">
+              사회복지 통합지원센터
+            </p>
+
+            <h1 className="text-sm font-black text-slate-900">
+              익명 커뮤니티
+            </h1>
+          </div>
+
+        </header>
+
+        {/* 익명 질문 및 답변 */}
+        <main className="flex-1 px-4 pb-10">
+          <WelfareAnonymousQuestions />
+        </main>
+
+        <footer className="border-t border-slate-200 px-4 py-6 text-center">
+          <p className="text-xs font-bold text-slate-500">
+            사회복지 통합지원센터
+          </p>
+        </footer>
+
+      </div>
+    </div>
+  );
+}
+
  return <div className="min-h-screen bg-[#f1f5fb] text-slate-900"><div className="mx-auto flex min-h-screen max-w-[560px] flex-col bg-[#f8fafc] shadow-[0_0_40px_rgba(18,48,88,.08)]">
  <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/95 px-4 py-3 backdrop-blur"><div className="flex items-center justify-between gap-2"><button onClick={()=>section==="home"?setMenu(v=>!v):go("home")} className="flex min-w-0 items-center gap-2 text-left">
 
@@ -4294,8 +4342,30 @@ if (
   </div>
 </section>
 
-{/* 익명 질문·답변 커뮤니티 */}
-<WelfareAnonymousQuestions />
+{/* 익명 커뮤니티 바로가기 */}
+<a
+  href="/employment-center?section=anonymous-questions"
+  className="mt-5 flex items-center gap-3 rounded-[18px] bg-gradient-to-r from-[#123f87] to-[#0869d8] px-4 py-5 text-white shadow-md transition hover:brightness-105"
+>
+  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/15">
+    <MessageCircle size={25} />
+  </span>
+
+  <span className="min-w-0 flex-1">
+    <strong className="block text-[17px] font-black !text-white">
+      무엇이든 물어보세요
+    </strong>
+
+    <span className="mt-1 block text-[11px] leading-5 text-blue-100">
+      회원가입 없이 자유롭게 익명 질문하기
+    </span>
+  </span>
+
+  <ChevronRight
+    size={20}
+    className="shrink-0 text-white"
+  />
+</a>
 
 {/* 주요 서비스 및 등록자 지원 서비스 */}
 {[
